@@ -1,0 +1,9 @@
+{% extends "admin/base.html" %}{% block admin %}
+<div class="card liquid-glass"><p>Last check {{ mail.last_run|when }}. {{ mail.last_error }}</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button name="action" value="poll" class="primary">Check inbox now</button></form></div>
+<form class="card liquid-glass" method="post"><h3>Test the parser</h3><p class="muted">Paste the text of a real FamApp "money received" mail. Nothing is saved or activated.</p><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<textarea name="sample" rows="5">{{ sample }}</textarea><button name="action" value="test">Test</button>
+{% if result %}<p>Amount: <b>{{ result[0]|rupees if result[0] is not none else 'not found' }}</b> · Reference: <b>{{ result[1] or 'not found' }}</b> · Direction: <b>{{ result[2] }}</b></p>{% endif %}</form>
+<div class="card liquid-glass table"><table><tr><th>Time</th><th>Subject / text</th><th>Amount</th><th>Reference</th><th>Verdict</th></tr>
+{% for m in rows %}<tr><td>{{ m.received_at|when }}</td><td><details><summary>{{ m.subject }}</summary>{{ m.snippet }}</details></td><td>{{ m.amount_paise|rupees if m.amount_paise else '—' }}</td><td>{{ m.utr or '' }}</td><td><span class="badge {{ m.verdict }}">{{ m.verdict }}</span><br><small>{{ m.reason }}{% if m.order_id %} (order #{{ m.order_id }}){% endif %}</small></td></tr>{% else %}<tr><td colspan="5">No payment mails yet.</td></tr>{% endfor %}</table></div>
+{% endblock %}

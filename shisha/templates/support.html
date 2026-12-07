@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Support{% endblock %}
+{% block body %}<h2>Support</h2>
+<form class="card liquid-glass" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><label class="field"><span>Subject</span><input name="subject" maxlength="100"></label><label class="field"><span>How can we help? For payment issues, include your transaction ID.</span><textarea name="body" rows="3" maxlength="2000" required></textarea></label><button class="primary">Open ticket</button></form>
+{% for t in tickets %}<div class="card liquid-glass"><h3>#{{ t.id }} <span class="raw">{{ t.subject }}</span> <span class="badge">{{ t.status }}</span></h3>
+{% for r in threads[t.id] %}<p style="white-space:pre-line;overflow-wrap:anywhere"><b>{{ 'Support' if r.from_admin else 'You' }}</b> <span class="muted">{{ r.created_at|when }}</span><br><span class="raw">{{ r.body }}</span></p>{% endfor %}
+<form method="post" class="row"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="ticket" value="{{ t.id }}"><input name="body" placeholder="Reply" style="flex:1" required><button>Send</button></form></div>{% endfor %}{% endblock %}

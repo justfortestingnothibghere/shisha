@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}News{% endblock %}
+{% block body %}<h2>News</h2>{% for n in rows %}<div class="card liquid-glass"><h3 class="raw">{{ n.title }}</h3><p class="muted">{{ n.created_at|when }}</p><p class="raw" style="white-space:pre-line">{{ n.body }}</p></div>{% else %}<div class="card liquid-glass">Nothing new.</div>{% endfor %}{% endblock %}

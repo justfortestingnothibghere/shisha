@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Explore{% endblock %}
+{% block body %}
+<h2>Explore profiles</h2>
+<form class="row" method="get"><input name="q" value="{{ q }}" placeholder="Search name or username" style="max-width:20rem">
+<select name="cat" style="max-width:14rem"><option value="">All categories</option>{% for c in categories %}<option {% if c == cat %}selected{% endif %}>{{ c }}</option>{% endfor %}</select><button class="primary">Search</button></form>
+<section class="grid">
+{% for p in people %}<a class="card person liquid-glass liquid-glass--hover" data-glass href="/{{ p.handle }}">
+  {% if p.avatar %}<img src="{{ p.avatar }}" alt="">{% else %}<span class="avatar-sm">{{ (p.display_name or p.handle)[0]|upper }}</span>{% endif %}
+  <h3 class="raw">{{ p.display_name or p.handle }} {% if p.verified %}✔{% endif %}</h3><div class="muted raw">@{{ p.handle }} · {{ p.category }}</div></a>
+{% else %}<p>No profiles match yet.</p>{% endfor %}
+</section>
+{% endblock %}

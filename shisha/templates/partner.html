@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block title %}Partner{% endblock %}
+{% block body %}
+{% if not active %}<div class="center liquid-glass card" data-glass><h2>Partner programme</h2><p>Get a unique referral code, partner themes, your own badge and invite page, and {{ g.s.commission_pct }}% commission.</p><a class="btn primary" href="/pricing">Become a partner</a></div>
+{% else %}
+<h2>Partner studio</h2>
+<div class="grid">
+  <div class="card stat liquid-glass"><b>{{ stats.signups }}</b>sign-ups</div>
+  <div class="card stat liquid-glass"><b>{{ stats.paid }}</b>paying referrals</div>
+  <div class="card stat liquid-glass"><b>{{ stats.balance|rupees }}</b>available to withdraw</div>
+</div>
+<div class="card liquid-glass"><h3>{{ level.name }} partner <span class="badge">+{{ level.bonus }}% bonus</span></h3>
+<p>{% if level.next %}{{ level.need }} more paying referral(s) to reach {{ level.next }}.{% else %}You are at the top level.{% endif %}</p></div>
+<div class="card liquid-glass"><h3>Your referral link</h3><p><span class="raw">{{ link }}</span> <button type="button" data-copy="{{ link }}">Copy</button></p></div>
+<div class="grid">
+  <form class="card liquid-glass" method="post"><h3>Partner items</h3><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="brand">
+    <label class="field"><span>Referral code</span><input name="code" value="{{ g.user.ref_code }}" maxlength="16"></label>
+    <label class="field"><span>Badge text on your profile</span><input name="title" value="{{ g.user.partner_title or '' }}" maxlength="30" placeholder="Official Partner"></label>
+    <label class="field"><span>Message on your invite page</span><textarea name="message" rows="3" maxlength="300">{{ g.user.partner_message or '' }}</textarea></label><button class="primary">Save</button></form>
+  <form class="card liquid-glass" method="post"><h3>Withdraw</h3><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="payout">
+    <label class="field"><span>Your UPI ID</span><input name="upi" placeholder="name@bank"></label><button class="primary">Request {{ stats.balance|rupees }}</button><p class="muted">Minimum ₹{{ g.s.min_payout }}.</p>
+    <table>{% for p in payouts %}<tr><td>{{ p.created_at|day }}</td><td>{{ p.amount_paise|rupees }}</td><td><span class="badge {{ p.status }}">{{ p.status }}</span></td></tr>{% endfor %}</table></form>
+</div>
+<div class="card liquid-glass table"><h3>Partner leaderboard</h3><table>{% for l in leaders %}<tr><td>{{ loop.index }}</td><td>{{ l.handle }}</td><td>{{ l.n }} paying</td></tr>{% else %}<tr><td class="muted">Be the first on the board.</td></tr>{% endfor %}</table></div>
+<div class="card liquid-glass table"><h3>Commissions</h3><table>{% for c in commissions %}<tr><td>{{ c.created_at|when }}</td><td>{{ c.amount_paise|rupees }}</td><td>{{ c.status }}</td></tr>{% else %}<tr><td class="muted">Share your link to start earning.</td></tr>{% endfor %}</table></div>
+{% endif %}
+{% endblock %}

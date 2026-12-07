@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}{{ page|title }}{% endblock %}
+{% block body %}<div class="card liquid-glass legal">
+{% if page == 'privacy' %}<h2>Privacy</h2>
+<p>We store your name and verified email from Google or GitHub, the profile you create, payment order records (amount, transaction reference), and security logs including IP address and browser.</p>
+<p>Your public profile is visible to anyone. We use this data to run the service and to stop fraud and spam. We do not sell it. You can delete your account from the dashboard; payment and security records are retained.</p>
+{% else %}<h2>Terms</h2>
+<p>Do not publish illegal, adult, hateful or scam content, or impersonate others. We may hide or suspend such profiles.</p>
+<p>Plans run for 30 days and do not renew automatically. Pay the exact amount shown. For a payment problem or refund request, contact us with your transaction reference. Partner commission from self-referral or abuse is cancelled.</p>
+{% endif %}<p>Contact: <a href="mailto:{{ g.s.owner_email }}">{{ g.s.owner_email }}</a></p></div>{% endblock %}

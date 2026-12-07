@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}Dashboard{% endblock %}
+{% block body %}
+<h2>Hi <span class="raw">{{ g.user.display_name or g.user.name }}</span></h2>
+<div class="row">
+  <a class="btn primary" href="/dashboard/edit">Edit my profile</a>
+  {% if g.user.handle %}<a class="btn" href="/{{ g.user.handle }}" target="_blank">View <span class="raw">/{{ g.user.handle }}</span></a>
+  <button type="button" data-copy="{{ request.url_root }}{{ g.user.handle }}">Copy link</button><a class="btn" href="/{{ g.user.handle }}/qr" target="_blank">QR code</a>{% endif %}
+  <span class="badge">{{ g.plan|plan_name }}</span>{% if g.plan != 'free' %}<span class="muted">until {{ g.user.plan_expires|day }}</span>{% endif %}
+  <a href="/pricing">{{ 'Renew' if g.plan != 'free' else 'Upgrade' }}</a>
+</div>
+<div class="card liquid-glass">
+  <h3>Last 14 days</h3>
+  <p class="muted"><span style="color:#8b6cff">■</span> {{ series.view|sum }} views &nbsp; <span style="color:#2ec4b6">■</span> {{ series.click|sum }} clicks</p>
+  <div class="bars">{% for d in days %}<div title="{{ d }}: {{ series.view[loop.index0] }} views, {{ series.click[loop.index0] }} clicks"><i style="height:{{ series.view[loop.index0] * 100 // peak }}%"></i><i class="alt" style="height:{{ series.click[loop.index0] * 100 // peak }}%"></i></div>{% endfor %}</div>
+</div>
+<div class="grid">
+  <div class="card liquid-glass"><h3>Top links</h3><table>{% for name, n in top %}<tr><td>{{ name }}</td><td>{{ n }}</td></tr>{% else %}<tr><td class="muted">Add links to see clicks.</td></tr>{% endfor %}</table></div>
+  <div class="card liquid-glass table"><h3>Payments</h3><table>{% for o in orders %}<tr><td><a href="/pay/order/{{ o.id }}">#{{ o.id }}</a></td><td class="ui">{{ o.plan|plan_name }}</td><td>{{ o.amount_paise|rupees }}</td><td><span class="badge {{ o.status }}">{{ o.status }}</span></td></tr>{% else %}<tr><td class="muted">No payments yet.</td></tr>{% endfor %}</table></div>
+</div>
+<div class="grid">{% for kind, title in [('source', 'Where visitors come from'), ('device', 'Devices')] %}<div class="card liquid-glass"><h3>{{ title }}</h3><table>{% for r in breakdown[kind] %}<tr><td>{{ r.ref }}</td><td>{{ r.n }}</td></tr>{% else %}<tr><td class="muted">No visits yet.</td></tr>{% endfor %}</table></div>{% endfor %}</div>
+<p><a class="btn" href="/dashboard/export">Download my data</a></p>
+<details class="card liquid-glass"><summary>Delete my account</summary>
+  <form method="post" action="/dashboard/delete" class="row"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input name="confirm" placeholder="Type DELETE" style="max-width:12rem"><button data-confirm="Delete your account and profile for good?">Delete</button></form></details>
+{% endblock %}

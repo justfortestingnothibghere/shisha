@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}{% block admin %}
+<div class="grid">{% for name, v in cards %}<div class="card stat liquid-glass"><b>{{ v }}</b>{{ name }}</div>{% endfor %}</div>
+<div class="card liquid-glass"><h3>Sign-ups, last 14 days</h3><div class="bars">{% for d, n in signups %}<div title="{{ d }}: {{ n }}"><i style="height:{{ n * 100 // peak }}%"></i></div>{% endfor %}</div></div>
+<div class="card liquid-glass"><h3>Mail checker</h3><p>Last run: {{ mail.last_run|when }} · processed since start: {{ mail.processed }}</p>{% if mail.last_error %}<p><span class="badge high">problem</span> {{ mail.last_error }}</p>{% endif %}</div>
+<div class="card liquid-glass table"><h3>Latest activity</h3><table>{% for e in events %}<tr><td>{{ e.created_at|when }}</td><td>{{ e.email or '#' ~ e.user_id }}</td><td>{{ e.action }}</td><td>{{ e.detail }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

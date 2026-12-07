@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Edit profile{% endblock %}
+{% block body %}
+<div class="editor">
+  <div class="card liquid-glass">
+    <div class="row tabs"><button type="button" data-tab="templates">Templates</button><button type="button" data-tab="profile">Profile</button><button type="button" data-tab="blocks">Blocks</button><button type="button" data-tab="images">Images</button><button type="button" data-tab="design">Design</button>
+      <button type="button" class="primary" id="save" style="margin-left:auto">Publish</button></div>
+    <p class="muted" id="save-status" role="status"></p>
+    <div id="panel"></div>
+  </div>
+  <iframe id="preview" title="Live preview" sandbox="allow-scripts allow-same-origin"></iframe>
+</div>
+{% endblock %}
+{% block scripts %}<script type="application/json" id="boot">{{ boot|replace('<', '\\u003c')|safe }}</script><script src="{{ url_for('static', filename='editor.js') }}"></script>{% endblock %}

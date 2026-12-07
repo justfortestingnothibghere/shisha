@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}{% block admin %}
+<div class="grid">
+  <form class="card liquid-glass" method="post" action="/admin/backups/create"><h3>1. Make a backup</h3><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p>Users, profiles, payments, settings, messages, every uploaded photo and the website code, in one file.</p><button class="primary">Back up now</button></form>
+  <form class="card liquid-glass" method="post" action="/admin/backups/upload" enctype="multipart/form-data"><h3>2. Restore from a file</h3><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="field"><span>Backup .zip from your phone or computer</span><input type="file" name="file" accept=".zip" required></label>
+    <label class="field"><span>Type RESTORE to replace all current data</span><input name="confirm" autocomplete="off" required></label><button>Upload and restore</button></form>
+</div>
+<div class="card liquid-glass">
+  <p>Auto backup is <b>{{ 'on' if g.s.auto_backup == '1' else 'off' }}</b>, every {{ g.s.backup_hours }} hour(s), keeping {{ g.s.backup_keep }}. Change this in <a href="/admin/settings">Settings</a>.<br>
+  Telegram copy: <b>{{ 'set up' if telegram else 'not set up' }}</b> {{ state.telegram }}</p>
+  {% if state.last_error %}<p><span class="badge high">problem</span> {{ state.last_error }}</p>{% endif %}
+  <p class="muted">Files kept here are on the same disk as the website, so download a copy or turn on Telegram. A backup holds private user data: keep it safe. Passwords and API keys are not inside it.</p>
+</div>
+<div class="card liquid-glass table"><table><tr><th>Backup</th><th>Made</th><th>Size</th><th>Actions</th></tr>
+{% for b in rows %}<tr><td>{{ b.name }}</td><td>{{ b.at|when }}</td><td>{{ '%.2f' % (b.size / 1048576) }} MB</td><td>
+  <form method="post" action="/admin/backups/{{ b.name }}" class="row"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <button name="action" value="download">Download</button>{% if telegram %}<button name="action" value="telegram">Send to Telegram</button>{% endif %}
+  <input name="confirm" placeholder="RESTORE" autocomplete="off" style="width:7.5rem"><button name="action" value="restore">Restore</button>
+  <button name="action" value="delete" data-confirm="Delete this backup?">Delete</button></form></td></tr>
+{% else %}<tr><td colspan="4">No backups yet.</td></tr>{% endfor %}</table></div>
+{% endblock %}

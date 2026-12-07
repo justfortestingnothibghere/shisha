@@ -1,0 +1,4 @@
+{% extends "admin/base.html" %}{% block admin %}
+<form class="row"><input name="q" value="{{ q }}" placeholder="Filter by action, email, IP or detail" style="max-width:24rem"><button>Filter</button></form>
+<div class="card liquid-glass table"><table>{% for e in rows %}<tr><td>{{ e.created_at|when }}</td><td>{{ e.email or e.user_id }}</td><td>{{ e.action }}</td><td>{{ e.detail }}</td><td>{{ e.ip }}</td><td><small>{{ e.ua }}</small></td></tr>{% endfor %}</table></div>
+{% endblock %}

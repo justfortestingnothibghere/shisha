@@ -1,0 +1,5 @@
+{% extends "admin/base.html" %}{% block admin %}
+<div class="row"><a class="btn" href="/admin/live">Refresh</a></div>
+<div class="grid">{% for k, v in health.items() %}<div class="card stat liquid-glass"><b style="font-size:1.1rem">{{ v }}</b>{{ k }}</div>{% endfor %}</div>
+<div class="card liquid-glass table"><h3>Online in last 5 minutes ({{ online|length }})</h3><table>{% for u in online %}<tr><td><a href="/admin/users/{{ u.id }}">{{ u.email }}</a></td><td>{{ u.handle or '' }}</td><td>{{ u.last_ip }}</td><td>{{ u.last_seen|when }}</td></tr>{% endfor %}</table></div>
+<div class="card liquid-glass table"><h3>Latest requests</h3><table><tr><th>Time</th><th>Request</th><th>Status</th><th>IP</th><th>User</th></tr>{% for r in requests %}<tr><td>{{ r[0]|when }}</td><td>{{ r[1] }} {{ r[2] }}</td><td>{{ r[3] }}</td><td>{{ r[4] }}</td><td>{% if r[5] %}<a href="/admin/users/{{ r[5] }}">#{{ r[5] }}</a>{% endif %}</td></tr>{% endfor %}</table></div>{% endblock %}

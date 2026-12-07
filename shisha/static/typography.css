@@ -1,0 +1,43 @@
+/* Central typography system. Change fonts here or in Admin -> Settings.
+   Small caps are drawn by the browser: the text itself stays normal, so screen
+   readers, search, copy and form values are unaffected and nothing converts twice. */
+@font-face{font-family:'SH Holy Winter';src:url('fonts/holy-winter.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap;size-adjust:122%}
+/* letters, digits and spaces only: the demo file draws a logo in place of punctuation */
+@font-face{font-family:'SH Urban Jungle';src:url('fonts/urban-jungle.otf') format('opentype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+20,U+30-39,U+41-5A,U+61-7A}
+@font-face{font-family:'SH Inter';src:url('fonts/inter-400.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:'SH Inter';src:url('fonts/inter-600.woff') format('woff');font-weight:500 600;font-display:swap}
+@font-face{font-family:'SH Inter';src:url('fonts/inter-700.woff') format('woff');font-weight:700 800;font-display:swap}
+
+:root{
+  --font-text:'SH Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-ui:var(--font-text);
+  --font-headline:var(--font-ui);
+}
+html[data-ui-font=holy-winter]{--font-ui:'SH Holy Winter','SH Inter',system-ui,sans-serif}
+html[data-headline=holy-winter]{--font-headline:'SH Holy Winter','SH Inter',system-ui,sans-serif}
+html[data-headline=urban-jungle]{--font-headline:'SH Urban Jungle','SH Holy Winter','SH Inter',sans-serif}
+html[data-headline=inter]{--font-headline:var(--font-text)}
+
+/* ---- website pages ---- */
+body.site{font-family:var(--font-ui);font-synthesis:style small-caps;letter-spacing:.012em}
+body.site h1,body.site h2,body.site h3,body.site .price,body.site .stat b{font-family:var(--font-ui)}
+body.site .hero h1,body.site nav.top .brand{font-family:var(--font-headline);font-weight:400;letter-spacing:.02em}
+html[data-caps="1"] body.site{text-transform:capitalize;font-variant-caps:small-caps}
+
+/* user content and technical values: exactly as typed */
+body.site .raw,body.site .raw *,body.site td,body.site code,body.site pre,body.site kbd,
+body.site input,body.site textarea,body.site a[href^="mailto:"]:not(.btn){text-transform:none!important;font-variant-caps:normal!important;font-family:var(--font-text);letter-spacing:normal}
+/* controls and labels that sit inside those areas are still interface text */
+html[data-caps="1"] body.site :is(td button,td .btn,td .badge,td.ui,td summary.ui,input[type=file]){text-transform:capitalize!important;font-variant-caps:small-caps!important}
+body.site :is(td button,td .btn,td .badge,td.ui){font-family:var(--font-ui)}
+html[data-caps="1"] body.site input::placeholder,html[data-caps="1"] body.site textarea::placeholder{text-transform:capitalize!important;font-variant-caps:small-caps!important}
+html[data-caps="1"] body.site :is(button,select,optgroup){text-transform:capitalize;font-variant-caps:small-caps}
+html[data-caps="1"] body.site select.raw{text-transform:none;font-variant-caps:normal}
+
+/* ---- public profiles: only the site's own labels change; the creator's words and font stay ---- */
+.ui,.ui button,.ui input::placeholder,.ui textarea::placeholder,body .contact input::placeholder,body .contact textarea::placeholder{font-family:var(--font-text);font-synthesis:style small-caps}
+html[data-caps="1"] .ui,html[data-caps="1"] .ui button,html[data-caps="1"] .contact input::placeholder,html[data-caps="1"] .contact textarea::placeholder,html[data-caps="1"] input.ui::placeholder{text-transform:capitalize;font-variant-caps:small-caps}
+
+/* decorative letters are hard to read when tiny or in long legal text, so those use the text face */
+body.site :is(.field>span,th,td.ui,.badge,footer,.legal,small){font-family:var(--font-text);letter-spacing:.02em}
+body.site input::placeholder,body.site textarea::placeholder{font-family:var(--font-text)}

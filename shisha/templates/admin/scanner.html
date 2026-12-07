@@ -1,0 +1,3 @@
+{% extends "admin/base.html" %}{% block admin %}
+<form method="post" class="card liquid-glass"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><p>Checks every published profile for scam words, link shorteners and fake support claims. Matches can be false alarms, so review before acting.</p><button class="primary">Add these to fraud flags</button></form>
+<div class="card liquid-glass table"><table><tr><th>Score</th><th>Profile</th><th>Why</th></tr>{% for score, u, why in results %}<tr><td>{{ score }}</td><td><a href="/admin/users/{{ u.id }}">/{{ u.handle }}</a></td><td>{{ why }}</td></tr>{% else %}<tr><td colspan="3">Nothing suspicious.</td></tr>{% endfor %}</table></div>{% endblock %}

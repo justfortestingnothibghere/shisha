@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}About{% endblock %}
+{% block body %}
+<div class="center liquid-glass card" data-glass>
+  <h2>About {{ g.s.site_name }}</h2>
+  <p>A glass-themed home for your online identity. Built and run by Arman. Questions, partnership or payment help:</p>
+  <p><a class="btn" href="mailto:{{ g.s.owner_email }}">✉ <span class="raw">{{ g.s.owner_email }}</span></a></p>
+  <p><a class="btn" href="https://instagram.com/{{ g.s.owner_instagram }}" rel="noopener" target="_blank">Instagram <span class="raw">@{{ g.s.owner_instagram }}</span></a></p>
+  <p><a class="btn" href="https://t.me/{{ g.s.owner_telegram }}" rel="noopener" target="_blank">Telegram <span class="raw">@{{ g.s.owner_telegram }}</span></a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+<!doctype html>
+{% set s = g.s %}
+<html lang="en" data-theme="dark" data-ui-font="{{ s.get('ui_font', 'holy-winter') }}" data-headline="{{ s.get('headline_font', 'urban-jungle') }}" data-caps="{{ s.get('small_caps', '1') }}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ t.seo_title or (p.display_name or p.handle) ~ ' · ' ~ g.s.site_name }}</title>
+<meta name="description" content="{{ t.seo_desc or p.bio or '' }}">
+<meta property="og:title" content="{{ t.seo_title or p.display_name or p.handle }}">
+<meta property="og:description" content="{{ t.seo_desc or p.bio or '' }}">
+{% set card = t.share_image or p.avatar %}{% if card %}<meta property="og:image" content="{{ (config.BASE_URL or request.url_root.rstrip('/')) ~ card if card.startswith('/') else card }}">{% endif %}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={{ t.font|replace(' ', '+') }}:wght@400;700&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='liquid-glass.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='profile.css') }}">
+<link rel="preload" as="font" type="font/woff" href="{{ url_for('static', filename='fonts/inter-400.woff') }}" crossorigin>
+{% if s.get('ui_font', 'holy-winter') == 'holy-winter' %}<link rel="preload" as="font" type="font/ttf" href="{{ url_for('static', filename='fonts/holy-winter.ttf') }}" crossorigin>{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='typography.css') }}">
+<style>:root{--c1:{{ t.c1 }};--c2:{{ t.c2 }};--c3:{{ t.c3 }};--page:{{ t.page }};--text:{{ t.text }};--accent:{{ t.accent }};--blur:{{ t.blur }}px;--tint:{{ t.tint / 100 }};--radius:{{ t.radius }}px;--width:{{ t.width }}px;--align:{{ t.align }};--font:'{{ t.font }}';{% if t.bg_image %}--image:url("{{ t.bg_image|safe }}");{% endif %}}</style>
+{% if t.custom_css %}<style>{{ t.custom_css|safe }}</style>{% endif %}
+</head>
+<body class="bg-{{ t.background }} motion-{{ t.motion }} button-{{ t.button }} shape-{{ t.avatar_shape }} layout-{{ t.layout }} name-{{ t.name_effect }} ring-{{ t.ring }} hover-{{ t.hover }} enter-{{ t.entrance }} card-{{ t.card }}" data-cursor="{{ t.cursor }}">
+<div class="bg">{% if t.background == 'bubbles' %}{% for i in range(14) %}<i></i>{% endfor %}{% endif %}</div>
+{% set g_attr = 'data-glass' if t.refraction and not preview else '' %}
+<main>
+  <span class="p-ring">{% if p.avatar %}<img class="p-avatar" src="{{ p.avatar }}" alt="">{% else %}<span class="p-avatar">{{ (p.display_name or p.handle)[0]|upper }}</span>{% endif %}</span>
+  <h1 class="p-name">{{ p.display_name or p.handle }}{% if p.verified %} <span title="Verified">✔</span>{% endif %}</h1>
+  <div><span class="p-tag">@{{ p.handle }}</span>{% if p.category %}<span class="p-tag">{{ p.category }}</span>{% endif %}
+    {% if plan == 'partner' %}<span class="p-tag">★ {% if p.partner_title %}{{ p.partner_title }}{% else %}<span class="ui">Partner</span>{% endif %}</span>{% endif %}
+    {% if plan == 'pro' %}<span class="p-tag ui">◆ Premium</span>{% endif %}
+    {% if t.show_views %}<span class="p-tag ui">{{ views }} views</span>{% endif %}</div>
+  {% if p.bio %}<p class="p-bio">{{ p.bio }}</p>{% endif %}
+  {% if socials %}<div class="socials">{% for b in socials %}<a class="liquid-glass-chip" href="{{ '#' if preview else '/go/' ~ p.handle ~ '/' ~ b.id }}" rel="noopener nofollow ugc" target="_blank">{{ b.icon }}</a>{% endfor %}</div>{% endif %}
+  <div class="blocks">
+  {% for b in blocks %}
+    {% if b.type == 'link' and b.url %}<a class="p-link liquid-glass liquid-glass--hover glass hl-{{ b.highlight or 'none' }}" {{ g_attr }} href="{{ '#' if preview else '/go/' ~ p.handle ~ '/' ~ b.id }}" rel="noopener nofollow ugc" target="_blank">{% if b.emoji %}{{ b.emoji }} {% endif %}{{ b.title or b.url }}{% if b.text %}<small>{{ b.text }}</small>{% endif %}</a>
+    {% elif b.type == 'heading' %}<h2 class="wide">{{ b.title }}</h2>
+    {% elif b.type == 'text' and b.text %}<div class="wide card liquid-glass glass">{{ b.text }}</div>
+    {% elif b.type == 'image' and b.url %}<div class="wide card liquid-glass glass"><img src="{{ b.url }}" alt="{{ b.title }}" loading="lazy" referrerpolicy="no-referrer">{% if b.title %}<div>{{ b.title }}</div>{% endif %}</div>
+    {% elif b.type == 'youtube' and b.embed %}<div class="wide"><iframe class="video" src="https://www.youtube-nocookie.com/embed/{{ b.embed }}" title="{{ b.title or 'YouTube video' }}" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    {% elif b.type == 'spotify' and b.embed %}<div class="wide"><iframe height="152" src="https://open.spotify.com/embed/{{ b.embed }}" title="Spotify player" loading="lazy"></iframe></div>
+    {% elif b.type == 'project' %}<div class="wide card liquid-glass glass">{% if b.image %}<img src="{{ b.image }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}<h2>{{ b.title }}</h2><div>{{ b.text }}</div>{% if b.url %}<a class="p-tag" href="{{ '#' if preview else '/go/' ~ p.handle ~ '/' ~ b.id }}" target="_blank" rel="noopener nofollow ugc"><span class="ui">View project →</span></a>{% endif %}</div>
+    {% elif b.type == 'gallery' and b.text %}<div class="wide card liquid-glass glass">{% if b.title %}<h2>{{ b.title }}</h2>{% endif %}<div class="gallery">{% for src in b.text.split() %}<img src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endfor %}</div></div>
+    {% elif b.type == 'faq' and b.title %}<details class="wide card liquid-glass glass"><summary>{{ b.title }}</summary><div>{{ b.text }}</div></details>
+    {% elif b.type == 'quote' and b.text %}<blockquote class="wide card liquid-glass glass">“{{ b.text }}”{% if b.title %}<cite>— {{ b.title }}</cite>{% endif %}</blockquote>
+    {% elif b.type == 'skills' and b.bars %}<div class="wide card liquid-glass glass"><h2>{% if b.title %}{{ b.title }}{% else %}<span class="ui">Skills</span>{% endif %}</h2>{% for name, value in b.bars %}<div class="skill"><span>{{ name }}</span><span>{{ value }}%</span><i><b style="width:{{ value }}%"></b></i></div>{% endfor %}</div>
+    {% elif b.type == 'contact' %}<form class="wide card liquid-glass glass contact" method="post" action="/report/message/{{ p.handle }}"><h2>{% if b.title %}{{ b.title }}{% else %}<span class="ui">Send me a message</span>{% endif %}</h2>{% if not preview %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endif %}<input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><input name="name" placeholder="Your name" maxlength="60"><input name="contact" placeholder="Email or @username" maxlength="100"><textarea name="body" placeholder="Message" required maxlength="1000" rows="3"></textarea><button class="ui" {{ 'disabled' if preview }}>Send</button></form>
+    {% elif b.type == 'divider' %}<hr class="wide">
+    {% elif b.type == 'countdown' and b.url %}<div class="wide card liquid-glass glass"><div>{{ b.title }}</div><div class="count" data-countdown="{{ b.url }}"></div></div>
+    {% endif %}
+  {% endfor %}
+  </div>
+  <footer class="ui">
+    {% if not preview %}<p><button type="button" data-share>Share</button> <a href="/{{ p.handle }}/qr" target="_blank">QR code</a></p>{% endif %}
+    {% if not t.hide_branding %}<p><a href="/">Made with {{ g.s.site_name }}</a></p>{% endif %}
+    {% if not preview %}<details><summary>Report this profile</summary><form method="post" action="/report/{{ p.handle }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input class="ui" name="reason" placeholder="What is wrong?" required maxlength="300"> <button>Send</button></form></details>{% endif %}
+  </footer>
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='effects.js') }}"></script>
+{% if t.refraction and not preview %}<script src="{{ url_for('static', filename='glass.js') }}"></script>{% endif %}
+</body>
+</html>
