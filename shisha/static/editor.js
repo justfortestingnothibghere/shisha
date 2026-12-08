@@ -121,9 +121,22 @@
         } })]));
   }
 
+  var nameNote = h('p', { className: 'muted', role: 'status' }), nameTimer;
+  function nameInput() {
+    var box = input(S, 'handle', 'text', { maxLength: 24, placeholder: 'yourname' });
+    box.addEventListener('input', function () {
+      clearTimeout(nameTimer);
+      nameTimer = setTimeout(function () {
+        var asked = box.value;
+        fetch('/dashboard/check-name?handle=' + encodeURIComponent(asked)).then(function (r) { return r.json(); })
+          .then(function (d) { if (box.value === asked) nameNote.textContent = (d.ok ? '✅ ' : '⛔ ') + d.message; }).catch(function () {});
+      }, 400);
+    });
+    return box;
+  }
   function profileTab(root) {
     root.append(
-      field('Username (your link)', input(S, 'handle', 'text', { maxLength: 24, placeholder: 'yourname' })),
+      field('Username (your link)', nameInput()), nameNote,
       field('Display name', input(S, 'display_name', 'text', { maxLength: 60 })),
       field('Bio', input(S, 'bio', 'textarea')),
       field('I am a', select(S, 'category', M.categories)),
@@ -150,7 +163,7 @@
   }
 
   function blocksTab(root) {
-    var add = h('div', { className: 'row' }, M.blockTypes.map(function (type) {
+    var add = h('div', { className: 'row' }, M.blockTypes.filter(function (t) { return M.plan !== 'free' || ['tip', 'subscribe'].indexOf(t) < 0; }).map(function (type) {
       return h('button', { type: 'button', className: 'liquid-glass-chip', textContent: '+ ' + type, onclick: function () {
         if (S.blocks.length >= M.limit) { status.textContent = 'Block limit reached (' + M.limit + '). Upgrade for more.'; return; }
         S.blocks.push(newBlock(type));
@@ -166,10 +179,11 @@
         draw(); changed();
       }
       var body = [];
-      if (['link', 'heading', 'image', 'countdown', 'youtube', 'project', 'gallery', 'faq', 'quote', 'skills', 'contact'].indexOf(b.type) > -1)
+      if (['link', 'heading', 'image', 'countdown', 'youtube', 'project', 'gallery', 'faq', 'quote', 'skills', 'contact', 'poll', 'schedule', 'stats', 'timeline', 'tip', 'subscribe', 'ask', 'guestbook'].indexOf(b.type) > -1)
         body.push(field(b.type === 'faq' ? 'Question' : b.type === 'quote' ? 'Who said it' : 'Title', input(b, 'title')));
       var textLabel = { link: 'Small description', text: 'Text', project: 'Description', faq: 'Answer', quote: 'Quote',
-        skills: 'One per line, like  Python: 90', gallery: 'Image addresses (https), one per line' }[b.type];
+        skills: 'One per line, like  Python: 90', poll: 'Options, one per line (2 to 6)', schedule: 'One per line, like  Monday: 8 PM live',
+        stats: 'One per line, like  Subscribers: 10K', timeline: 'One per line, like  2024: Started my channel', ticker: 'Scrolling text', gallery: 'Image addresses (https), one per line' }[b.type];
       if (textLabel) body.push(field(textLabel, input(b, 'text', 'textarea')));
       if (b.type === 'project') body.push(field('Cover image', input(b, 'image')), field('…or upload', imageButton(function (u) { b.image = u; })));
       if (b.type === 'gallery') body.push(field('Upload into gallery', imageButton(function (u) { b.text = (b.text + '\n' + u).trim(); })));
@@ -178,6 +192,9 @@
       if (b.type === 'social') body.push(field('Platform', select(b, 'icon', M.socials)));
       if (['link', 'social', 'image', 'youtube', 'spotify', 'project'].indexOf(b.type) > -1)
         body.push(field(b.type === 'image' ? 'Image address' : 'Link', input(b, 'url', 'text', { placeholder: 'https://' })));
+      if (b.type === 'tip') body.push(field('Your UPI ID', input(b, 'url', 'text', { placeholder: 'name@bank' })));
+      if (b.type === 'link' && M.plan !== 'free') body.push(field(b.locked ? 'Locked. Type a new password to change it' : 'Lock with a password (optional)', input(b, 'password', 'password', { autocomplete: 'new-password' })));
+      if (b.type === 'link' && b.locked) body.push(h('button', { type: 'button', textContent: 'Remove lock', onclick: function () { b.locked = false; b.password = ''; draw(); changed(); } }));
       if (b.type === 'countdown') body.push(field('Date and time (IST)', input(b, 'url', 'datetime-local')));
       if (M.plan !== 'free') body.push(h('details', {}, [h('summary', { textContent: 'Schedule (IST)' }),
         field('Show from', input(b, 'start', 'datetime-local')), field('Hide after', input(b, 'end', 'datetime-local'))]));
@@ -220,9 +237,10 @@
     })));
     var colours = { c1: 'Glow 1', c2: 'Glow 2', c3: 'Glow 3', page: 'Page', text: 'Text', accent: 'Accent' };
     root.append(h('div', { className: 'row' }, Object.keys(colours).map(function (k) { return field(colours[k], input(T, k, 'color')); })));
-    var labels = { background: 'Background', motion: 'Motion', button: 'Button style', avatar_shape: 'Photo shape', layout: 'Link layout', align: 'Alignment', font: 'Font',
+    var labels = { bio_effect: 'Bio animation', background: 'Background', motion: 'Motion', button: 'Button style', avatar_shape: 'Photo shape', layout: 'Link layout', align: 'Alignment', font: 'Font',
       card: 'Glass style', name_effect: 'Name effect', ring: 'Photo ring', hover: 'Hover effect', entrance: 'Entrance animation', cursor: 'Cursor effect' };
     Object.keys(labels).forEach(function (k) {
+      if (k === 'bio_effect' && !paid) return;
       var opts = M.choices[k].filter(function (o) {
         return (paid || (o !== 'image' && o !== 'sparkle')) && (M.plan === 'partner' || o !== 'holographic');
       });
@@ -233,7 +251,8 @@
       root.append(field(nums[k], input(T, k, 'range', { min: M.numbers[k][0], max: M.numbers[k][1] })));
     });
     root.append(check(T, 'refraction', 'Liquid refraction (Chrome and Edge)'));
-    root.append(check(T, 'show_views', 'Show view count on my page'));
+    root.append(check(T, 'show_views', 'Show view count on my page'), check(T, 'reactions', 'Show reaction buttons'));
+    if (paid) root.append(check(T, 'confetti', 'Confetti when someone opens my page'));
     savedThemes(root);
     root.append(h('h3', { textContent: 'Premium design' }));
     if (!paid) root.append(h('p', { className: 'muted' }, ['Background image, custom CSS and hiding our badge need ', h('a', { href: '/pricing', textContent: 'Premium' }), '.']));

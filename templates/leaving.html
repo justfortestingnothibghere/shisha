@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Leaving the site{% endblock %}
+{% block body %}
+<div class="center card liquid-glass"><h2>You are leaving {{ g.s.site_name }}</h2>
+<p>This link was made by <a class="raw" href="/{{ row.handle or '' }}">@{{ row.handle or 'unknown' }}</a> and goes to:</p>
+<p class="raw" style="overflow-wrap:anywhere">{{ row.url }}</p>
+<p class="muted">Never share an OTP, password or UPI PIN on a page you reached from a link.</p>
+<a class="btn primary" href="{{ row.url }}" rel="noopener noreferrer nofollow">Continue</a></div>
+{% endblock %}

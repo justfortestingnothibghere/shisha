@@ -4,6 +4,7 @@
 {% else %}
 <h2>Partner studio</h2>
 <div class="grid">
+  <div class="card stat liquid-glass"><b data-count="{{ stats.clicks }}">{{ stats.clicks }}</b>link visits</div>
   <div class="card stat liquid-glass"><b>{{ stats.signups }}</b>sign-ups</div>
   <div class="card stat liquid-glass"><b>{{ stats.paid }}</b>paying referrals</div>
   <div class="card stat liquid-glass"><b>{{ stats.balance|rupees }}</b>available to withdraw</div>
@@ -11,6 +12,8 @@
 <div class="card liquid-glass"><h3>{{ level.name }} partner <span class="badge">+{{ level.bonus }}% bonus</span></h3>
 <p>{% if level.next %}{{ level.need }} more paying referral(s) to reach {{ level.next }}.{% else %}You are at the top level.{% endif %}</p></div>
 <div class="card liquid-glass"><h3>Your referral link</h3><p><span class="raw">{{ link }}</span> <button type="button" data-copy="{{ link }}">Copy</button></p></div>
+<div class="card liquid-glass"><h3>Promo kit</h3><p><a class="btn" href="/partner/qr" target="_blank">My referral QR</a></p>
+{% for caption in ['Make your own glass profile page. Join with my link: ' ~ link, 'All my links in one place. Build yours here: ' ~ link, 'Apna glass profile banao, mere link se discount pao: ' ~ link] %}<div class="row caption"><span class="raw">{{ caption }}</span><button type="button" data-copy="{{ caption }}">Copy</button></div>{% endfor %}</div>
 <div class="grid">
   <form class="card liquid-glass" method="post"><h3>Partner items</h3><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="brand">
     <label class="field"><span>Referral code</span><input name="code" value="{{ g.user.ref_code }}" maxlength="16"></label>

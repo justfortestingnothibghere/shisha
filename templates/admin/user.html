@@ -1,0 +1,20 @@
+{% extends "admin/base.html" %}{% block admin %}
+<div class="card liquid-glass"><h3>#{{ u.id }} <span class="raw">{{ u.email }}</span></h3>
+<p class="raw">{{ u.display_name }} · {% if u.handle %}<a href="/{{ u.handle }}">/{{ u.handle }}</a>{% else %}no username{% endif %} · plan <b>{{ plan }}</b>{% if plan != 'free' %} until {{ u.plan_expires|day }}{% endif %}<br>
+Joined {{ u.created_at|when }} · last login {{ u.last_login|when }}<br>Sign-up IP {{ u.signup_ip }} · last IP {{ u.last_ip }}<br>
+Google {{ 'yes' if u.google_id else 'no' }} · GitHub {{ 'yes' if u.github_id else 'no' }} · referred by {% if u.referred_by %}<a href="/admin/users/{{ u.referred_by }}">#{{ u.referred_by }}</a>{% else %}—{% endif %} · partner balance {{ balance|rupees }}</p>
+<form method="post" class="row"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <button name="action" value="{{ 'unverify' if u.verified else 'verify' }}">{{ 'Remove tick' if u.verified else 'Verify' }}</button>
+  <button name="action" value="{{ 'unhide' if u.hidden else 'hide' }}">{{ 'Show profile' if u.hidden else 'Hide profile' }}</button>
+  <button name="action" value="reset_profile" data-confirm="Wipe bio, blocks, theme and photo?">Reset profile</button>
+  <button name="action" value="block_ip" data-confirm="Block this IP from the whole site?">Block IP</button>
+  <button name="action" value="delete" data-confirm="Delete this user permanently?">Delete</button></form>
+<form method="post" class="row" style="margin-top:.8rem"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="plan">
+  <select name="plan" style="width:auto"><option>free</option><option>pro</option><option>partner</option></select><input name="days" type="number" value="30" min="1" style="width:7rem"> days <button class="primary">Set plan</button></form>
+<form method="post" class="row" style="margin-top:.8rem"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% if u.banned %}<span>Banned: <span class="raw">{{ u.ban_reason }}</span></span><button name="action" value="unban">Unban</button>{% else %}<input name="reason" placeholder="Ban reason" style="max-width:18rem"><button name="action" value="ban">Ban</button>{% endif %}</form></div>
+<div class="card liquid-glass table"><h3>Profile blocks</h3><table>{% for b in blocks %}<tr><td>{{ b.type }}</td><td>{{ b.title }} {{ b.text }}</td><td>{{ b.url }}</td></tr>{% endfor %}</table></div>
+<div class="card liquid-glass table"><h3>Orders</h3><table>{% for o in orders %}<tr><td>#{{ o.id }}</td><td>{{ o.plan }}</td><td>{{ o.amount_paise|rupees }}</td><td>{{ o.status }}</td><td>{{ o.utr or '' }}</td></tr>{% endfor %}</table></div>
+<div class="card liquid-glass table"><h3>Flags and shared IP</h3><table>{% for f in flags %}<tr><td><span class="badge {{ f.severity }}">{{ f.kind }}</span></td><td>{{ f.detail }}</td></tr>{% endfor %}{% for r in related %}<tr><td>same IP</td><td><a href="/admin/users/{{ r.id }}">{{ r.email }}</a></td></tr>{% endfor %}</table></div>
+<div class="card liquid-glass table"><h3>Activity</h3><table>{% for e in events %}<tr><td>{{ e.created_at|when }}</td><td>{{ e.action }}</td><td>{{ e.detail }}</td><td>{{ e.ip }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

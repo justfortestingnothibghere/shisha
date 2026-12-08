@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}Locked link{% endblock %}
+{% block body %}<form class="center liquid-glass card" method="post"><h2>🔒 Locked link</h2><p class="raw">{{ title }}</p>{% if wrong %}<p><span class="badge high">Wrong password</span></p>{% endif %}<input type="hidden" name="csrf" value="{{ csrf_token() }}"><label class="field"><span>Password from the creator</span><input type="password" name="password" required></label><button class="primary">Open</button></form>{% endblock %}

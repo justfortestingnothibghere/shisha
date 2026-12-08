@@ -1,0 +1,7 @@
+{% extends "admin/base.html" %}{% block admin %}
+<form class="card liquid-glass" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<div class="grid">{% for k in keys %}{% if k in toggles %}<label class="check"><input type="checkbox" name="{{ k }}" {% if g.s[k] == '1' %}checked{% endif %}> {{ k|replace('_', ' ') }}</label>
+{% elif k in selects %}<label class="field"><span>{{ k|replace('_', ' ') }}</span><select name="{{ k }}">{% for o in selects[k] %}<option value="{{ o }}" {% if g.s[k] == o %}selected{% endif %}>{{ o|replace('-', ' ') }}</option>{% endfor %}</select></label>
+{% else %}<label class="field"><span>{{ k|replace('_', ' ') }}</span><input name="{{ k }}" value="{{ g.s[k] }}"></label>{% endif %}{% endfor %}</div>
+<p class="muted">Prices are in rupees. Keep "require dkim" on: turning it off lets a forged email activate plans.<br>Holy Winter and Urban Jungle are personal-use fonts. Choose Inter here unless you hold a commercial licence for them.</p><button class="primary">Save settings</button></form>
+{% endblock %}

@@ -117,6 +117,24 @@ PHISHING = ("login", "verify your account", "free followers", "free diamonds", "
 SHORTENERS = ("bit.ly/", "tinyurl.com/", "cutt.ly/", "is.gd/", "grabify", "iplogger")
 
 
+@bp.route("/community", methods=["GET", "POST"])
+def community():
+    con = store.db()
+    if request.method == "POST":
+        if request.form.get("toggle"):
+            con.execute("UPDATE links SET disabled=1-disabled WHERE code=?", (request.form["toggle"],))
+            audit("link_toggle", request.form["toggle"])
+        for field, name in (("question", "questions"), ("note", "guestbook")):
+            if request.form.get(field):
+                con.execute(f"DELETE FROM {name} WHERE id=?", (request.form.get(field, type=int),))
+                audit("delete_" + field, request.form[field])
+        return redirect(url_for("admin.community"))
+    joined = "SELECT x.*, u.email FROM {} x JOIN users u ON u.id=x.user_id ORDER BY x.{} DESC LIMIT 100"
+    return render_template("admin/community.html", links=table(joined.format("links", "created_at")),
+                           questions=table("SELECT x.*, u.email, a.email sender FROM questions x JOIN users u ON u.id=x.user_id "
+                                           "LEFT JOIN users a ON a.id=x.asker_id ORDER BY x.id DESC LIMIT 100"), notes=table(joined.format("guestbook", "id")))
+
+
 @bp.route("/scanner", methods=["GET", "POST"])
 def scanner():
     """Scores published profiles; it only flags, a person decides."""
@@ -125,7 +143,8 @@ def scanner():
     for u in table("SELECT * FROM users WHERE handle IS NOT NULL AND banned=0"):
         text = " ".join([u["handle"], u["display_name"] or "", u["bio"] or ""] +
                         [f"{b.get('title', '')} {b.get('text', '')} {b.get('url', '')}"
-                         for b in store.loads(u["blocks"], [])]).lower()
+                         for b in store.loads(u["blocks"], [])] +
+                        [r["url"] for r in con.execute("SELECT url FROM links WHERE user_id=?", (u["id"],))]).lower()
         reasons = [w for w in PHISHING if re.search(rf"\b{re.escape(w)}\b", text)]
         reasons += [s.rstrip("/") for s in SHORTENERS if s in text]
         if re.search(r"\b(famapp|google|instagram|paytm|official) ?(support|team|help)", text):
@@ -154,7 +173,7 @@ def bulk():
     sql = {"ban": "UPDATE users SET banned=1, ban_reason='bulk action' WHERE id=?",
            "unban": "UPDATE users SET banned=0, ban_reason=NULL WHERE id=?",
            "hide": "UPDATE users SET hidden=1 WHERE id=?", "unhide": "UPDATE users SET hidden=0 WHERE id=?",
-           "verify": "UPDATE users SET verified=1 WHERE id=?"}.get(action) or abort(400)
+           "verify": "UPDATE users SET verified=1, verify_invite=0 WHERE id=?"}.get(action) or abort(400)
     ids = [i for i in ids if i != g.user["id"]]
     con.executemany(sql, [(i,) for i in ids])
     audit("bulk_" + action, ",".join(map(str, ids)))
@@ -255,3 +274,26 @@ def backup_action(name):
     else:
         abort(400)
     return redirect(url_for("admin.backups"))
+
+
+@bp.route("/verification", methods=["GET", "POST"])
+def verification():
+    con = store.db()
+    if request.method == "POST":
+        who = request.form.get("who", "").strip().lower().lstrip("@")
+        action = request.form.get("action")
+        user = con.execute("SELECT * FROM users WHERE email=? OR handle=? OR id=?",
+                           (who, who, request.form.get("id", -1, type=int))).fetchone()
+        sql = {"invite": "UPDATE users SET verify_invite=1 WHERE id=? AND verified=0",
+               "grant": "UPDATE users SET verified=1, verify_invite=0 WHERE id=?",
+               "revoke": "UPDATE users SET verified=0, verify_invite=0 WHERE id=?"}.get(action) or abort(400)
+        if not user:
+            flash("No user with that email or username.")
+        else:
+            con.execute(sql, (user["id"],))
+            audit("verify_" + action, user["email"], user["id"])
+            flash(f"{action.title()} done for {user['email']}.")
+        return redirect(url_for("admin.verification"))
+    return render_template("admin/verification.html",
+                           verified=table("SELECT * FROM users WHERE verified=1 ORDER BY id DESC"),
+                           invited=table("SELECT * FROM users WHERE verify_invite=1 ORDER BY id DESC"))

@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Admin{% endblock %}
+{% block body %}
+<div class="adminnav">{% for url, name in [('/admin/','Overview'),('/admin/live','Live'),('/admin/analytics','Analytics'),('/admin/users','Users'),('/admin/verification','Blue tick'),('/admin/orders','Orders'),('/admin/emails','Payment mails'),('/admin/flags','Fraud flags'),('/admin/reports','Reports'),('/admin/scanner','Scanner'),('/admin/community','Community'),('/admin/tickets','Tickets'),('/admin/coupons','Coupons'),('/admin/broadcast','Broadcast'),('/admin/partners','Partners'),('/admin/activity','Activity'),('/admin/blocklist','Blocklist'),('/admin/media','Images'),('/admin/backups','Backup'),('/admin/settings','Settings')] %}<a class="btn {{ 'primary' if request.path == url }}" href="{{ url }}">{{ name }}</a>{% endfor %}</div>
+{% block admin %}{% endblock %}
+{% endblock %}

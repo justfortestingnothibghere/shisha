@@ -1,0 +1,4 @@
+{% extends "admin/base.html" %}{% block admin %}
+<form method="post" class="grid"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+{% for m in rows %}<div class="card liquid-glass"><img src="/uploads/{{ m.name }}" alt="Upload by {{ m.email }}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px"><a class="raw" href="/admin/users/{{ m.user_id }}">{{ m.email }}</a><br><button name="delete" value="{{ m.id }}" data-confirm="Delete this image?">Delete</button></div>
+{% else %}<div class="card liquid-glass">No uploaded images.</div>{% endfor %}</form>{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Inbox{% endblock %}
+{% block body %}<h2>Inbox</h2><div class="row"><a class="liquid-glass-chip" href="/inbox">Messages</a><a class="liquid-glass-chip" href="/inbox?spam=1">Spam</a><a class="liquid-glass-chip" href="/sent">Sent by me</a></div>
+{% for m in rows %}<form method="post" class="card liquid-glass"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ m.id }}">
+<b class="raw">{{ m.name or 'Someone' }}</b> <span class="muted">{% if m.sender_handle %}<a class="raw" href="/{{ m.sender_handle }}">@{{ m.sender_handle }}</a> · {% endif %}<span class="raw">{{ m.contact }}</span> · {{ m.created_at|when }}</span><p class="raw" style="white-space:pre-line;overflow-wrap:anywhere">{{ m.body }}</p>
+{% if m.sender_id %}<textarea class="raw" name="reply" rows="2" maxlength="1000" placeholder="Your reply">{{ m.reply or '' }}</textarea>{% endif %}
+<div class="row">{% if m.sender_id %}<button class="primary" name="action" value="reply">{{ 'Update reply' if m.reply else 'Send reply' }}</button><button name="action" value="block" data-confirm="Block this sender?">Block sender</button>{% endif %}<button name="action" value="delete">Delete</button></div></form>
+{% else %}<div class="card liquid-glass">No {{ 'spam' if spam else 'messages' }}. Add a "contact" block to your profile to receive messages.</div>{% endfor %}{% endblock %}

@@ -5,6 +5,24 @@ Free / Pro / Partner plans with coupons; UPI QR + FamApp email verification; ref
 visitor inbox, support tickets, announcements; admin panel (live monitor, analytics, scanner, bulk actions, exports);
 full backup and restore.
 
+## v6 mein naya
+
+- Profile dekhna aur links kholna sabke liye; **har action ke liye login** (follow, reaction, vote, message, sawal, guestbook, subscribe, report). Login ke baad usi page par wapas
+- **Replies:** creator Inbox se message ka jawab deta hai; bhejne wale ko **Alerts** aur `/sent` mein dikhta hai
+- Sawal creator se hidden rehta hai ki kisne pucha; Admin → Community mein dikhta hai (abuse ke liye)
+- **Block sender** aur `/blocked`
+- Dashboard: page views aur har button ke presses (Today / 7 din / All time). Apne khud ke count nahi hote
+- Username: `arman`, `ar.man`, `arman_` ek hi maane jaate hain; verified account ka display name koi aur nahi le sakta
+
+## v5 mein naya
+
+- **Ask me anything** block: sawal (bhejne wale ka naam hidden); sirf jawab diye hue page par dikhte hain (`/questions`)
+- **Guestbook** block: username wale signed-in log note likh sakte hain
+- **Short links** `/links`: Free 3, Premium 50, Partner 300. Free link pehle destination dikhata hai
+- **Status line**, **Top creators** page (`/top`), phone par "Add to Home Screen"
+- Premium/Partner: **Best time to post** chart
+- Admin → **Community**: sawal, guestbook aur short links delete/disable
+
 ## Railway par deploy
 
 1. GitHub par ek **private** repo banao aur is folder ki saari files upload karo.
@@ -62,6 +80,13 @@ Admin → **Backup**.
 3. Admin email se login → Admin → Backup → zip upload → `RESTORE`.
 
 Restore ke baad sabko dobara login karna padta hai.
+
+## Blue tick (invite only)
+Admin → **Blue tick**: email ya username likho → "Send invite" (user dashboard se Accept karega) ya "Grant now".
+Koi user apply nahi kar sakta. Verified account apna username nahi badal sakta; naam badle to fraud flag banta hai.
+
+## Background aur animation
+Admin → Settings: `type background` on/off, `bg words` (comma se alag shabd).
 
 ## Fonts aur small caps
 

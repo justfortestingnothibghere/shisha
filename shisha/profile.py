@@ -6,7 +6,7 @@ HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 HANDLE = re.compile(r"^[a-z0-9_.]{3,24}$")
 RESERVED = {"admin", "api", "static", "auth", "login", "logout", "dashboard", "pricing", "about", "explore",
             "privacy", "terms", "uploads", "healthz", "pay", "partner", "go", "report", "r", "u", "settings",
-            "support", "inbox", "news", "studio", "qr", "famapp", "official", "help", "billing", "favicon.ico", "robots.txt"}
+            "support", "inbox", "news", "studio", "qr", "following", "subscribers", "links", "questions", "guestbook", "top", "status", "app", "alerts", "sent", "blocked", "verification", "famapp", "official", "help", "billing", "favicon.ico", "robots.txt"}
 
 CATEGORIES = ["Creator", "YouTuber", "Instagrammer", "Developer", "Designer", "Musician", "Gamer",
               "Streamer", "Photographer", "Writer", "Student", "Business", "Other"]
@@ -32,13 +32,14 @@ PRESETS = {
 FONTS = ["Instrument Sans", "Bricolage Grotesque", "Space Grotesk", "Poppins", "Playfair Display",
          "JetBrains Mono", "Caveat", "Hind"]
 CHOICES = {
-    "background": ["mesh", "aurora", "grid", "bubbles", "stars", "waves", "gradient", "solid", "image"],
+    "background": ["mesh", "type", "aurora", "grid", "bubbles", "stars", "waves", "gradient", "solid", "image"],
     "name_effect": ["plain", "gradient", "glow", "outline"],
     "ring": ["none", "gradient", "spin", "glow"],
     "hover": ["lift", "tilt", "zoom", "glow"],
     "entrance": ["none", "rise", "fade", "pop"],
     "cursor": ["none", "spotlight", "sparkle"],
     "card": ["liquid", "frosted", "crystal", "holographic"],
+    "bio_effect": ["none", "wipe"],
     "motion": ["still", "drift", "pulse"],
     "button": ["glass", "solid", "outline"],
     "avatar_shape": ["circle", "squircle", "square", "hexagon"],
@@ -53,10 +54,19 @@ DEFAULT_THEME = {
     "avatar_shape": "circle", "layout": "stack", "align": "center", "font": "Instrument Sans",
     "blur": 8, "tint": 8, "radius": 20, "width": 520, "refraction": True, "bg_image": "",
     "hide_branding": False, "custom_css": "", "show_views": False, "seo_title": "", "seo_desc": "", "share_image": "",
-    "name_effect": "plain", "ring": "none", "hover": "lift", "entrance": "rise", "cursor": "none", "card": "liquid",
+    "bio_effect": "none", "confetti": False, "reactions": True, "name_effect": "plain", "ring": "none", "hover": "lift", "entrance": "rise", "cursor": "none", "card": "liquid",
 }
 BLOCK_TYPES = ["link", "heading", "text", "image", "youtube", "spotify", "social", "divider", "countdown",
-               "project", "gallery", "faq", "quote", "skills", "contact"]
+               "project", "gallery", "faq", "quote", "skills", "contact",
+               "poll", "schedule", "stats", "timeline", "ticker", "tip", "subscribe", "ask", "guestbook"]
+PREMIUM_BLOCKS = {"tip", "subscribe"}
+UPI_ID = re.compile(r"[\w.\-]{2,60}@[a-zA-Z]{2,30}")
+FAKE_TICKS = re.compile("[\u2713\u2714\u2705\u2611\U0001F5F8]")
+
+
+def no_ticks(value):
+    """The blue badge is given by admins only, so look-alike characters are removed from names."""
+    return FAKE_TICKS.sub("", value).strip()
 HIGHLIGHTS = ["none", "pulse", "shine", "shake"]
 DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
 # one-click starting points: (theme changes, [(block type, title, text)])
@@ -124,6 +134,8 @@ def clean_css(css):
     """Decorative CSS only: no markup, no remote loading, no full-page overlays."""
     css = str(css or "")[:4000]
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    if re.search(r"(?<![-\w])content\s*:", css, re.I):
+        return ""  # generated text could draw a fake verification badge
     if re.search(r"[<\\]|@import|url\s*\(|image-set|expression|javascript:|position\s*:\s*(fixed|sticky)", css, re.I):
         return ""
     return css
@@ -149,6 +161,10 @@ def clean_theme(data, plan):
             pass
     t["refraction"] = bool(data.get("refraction", True))
     t["show_views"] = bool(data.get("show_views"))
+    t["reactions"] = bool(data.get("reactions", True))
+    t["confetti"] = bool(data.get("confetti")) and plan != "free"
+    if plan == "free":
+        t["bio_effect"] = "none"
     if plan == "free" and t["cursor"] == "sparkle":
         t["cursor"] = "none"
     if plan != "partner" and t["card"] == "holographic":
@@ -195,7 +211,11 @@ def clean_blocks(items, limit, plan="free"):
             b[key] = value if plan != "free" and DATETIME.fullmatch(value) else ""
         if kind == "gallery":
             b["text"] = "\n".join(u for u in map(image_url, b["text"].split()) if u)
-        if kind == "countdown":
+        if kind in PREMIUM_BLOCKS and plan == "free":
+            continue
+        if kind == "tip":
+            b["url"] = url.strip() if UPI_ID.fullmatch(url.strip()) else ""
+        elif kind == "countdown":
             b["url"] = url if DATETIME.fullmatch(url) else ""
         elif kind == "image":
             b["url"] = image_url(url)

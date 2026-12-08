@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Invitation{% endblock %}
+{% block body %}<div class="center liquid-glass card" data-glass>
+  {% if p.avatar %}<img class="avatar-sm" src="{{ p.avatar }}" alt="">{% endif %}
+  <h2><span class="raw">{{ p.display_name or p.name }}</span> invited you</h2>
+  <p>{% if p.partner_message %}<span class="raw">{{ p.partner_message }}</span>{% else %}Make your own glass profile page.{% endif %}</p>
+  <p>{{ g.s.referral_discount_pct }}% off your first paid plan.</p>
+  <a class="btn primary big" href="/login">Join with this invite</a></div>{% endblock %}

@@ -1,19 +1,24 @@
 """Public pages, dashboard editor, billing and partner area."""
+import csv
+import io
 import json
 import os
 import re
 import secrets
+import sqlite3
 from datetime import datetime, timedelta
 from functools import wraps
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, session, url_for)
 from PIL import Image, ImageOps
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import IST, billing, client_ip, limited
 from . import db as store
 from . import profile as pf
+from .activity import name_key, plain_name, press
 
 bp = Blueprint("site", __name__)
 Image.MAX_IMAGE_PIXELS = 30_000_000
@@ -23,7 +28,12 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if not g.user:
-            return redirect(url_for("auth.login"))
+            if request.method == "GET":
+                back = request.path
+            else:
+                came = urlparse(request.referrer or "")
+                back = came.path if came.netloc == request.host else ""
+            return redirect(url_for("auth.login", next=back or None))
         return view(*args, **kwargs)
     return wrapped
 
@@ -61,7 +71,10 @@ def home():
         "SELECT handle,display_name,category,avatar,verified FROM users WHERE handle IS NOT NULL AND banned=0 AND hidden=0 "
         "AND discoverable=1 AND plan!='free' AND plan_expires>? ORDER BY verified DESC, RANDOM() LIMIT 6",
         (store.now(),)).fetchall()
-    return render_template("home.html", featured=featured, count=count, presets=pf.PRESETS, categories=pf.CATEGORIES[:-1])
+    spotlight = [p for p in con.execute(
+        "SELECT handle,display_name,partner_title,avatar,verified FROM users WHERE plan='partner' AND plan_expires>? "
+        "AND handle IS NOT NULL AND banned=0 AND hidden=0 AND discoverable=1 ORDER BY RANDOM() LIMIT 3", (store.now(),))]
+    return render_template("home.html", spotlight=spotlight, featured=featured, count=count, presets=pf.PRESETS, categories=pf.CATEGORIES[:-1])
 
 
 @bp.get("/pricing")
@@ -99,12 +112,31 @@ def explore():
 
 # ---------- dashboard ----------
 
+BUTTONS = {"follow": "Follow", "react": "Reactions", "vote": "Poll votes", "subscribe": "Subscribe",
+           "message": "Send message", "ask": "Ask a question", "sign": "Guestbook", "contact": "Save contact",
+           "share": "Share", "qr": "QR code", "tip": "Open UPI app"}
+
+
+def button_presses(uid, blocks):
+    """(button name, today, last 7 days, all time), busiest first."""
+    names = dict(BUTTONS)
+    for b in blocks:
+        if b["type"] in ("link", "social", "project"):
+            names[b["id"]] = b.get("title") or (b.get("icon") if b["type"] == "social" else "") or b.get("url") or b["type"]
+    rows = store.db().execute(
+        "SELECT ref, SUM(CASE WHEN day=? THEN n ELSE 0 END), SUM(CASE WHEN day>=? THEN n ELSE 0 END), SUM(n) "
+        "FROM stats WHERE user_id=? AND kind IN('click','tap') GROUP BY ref", (today(), today(6), uid)).fetchall()
+    return sorted(((names.get(r[0], "Removed button"), r[1], r[2], r[3]) for r in rows), key=lambda r: -r[3])[:30]
+
+
 @bp.get("/dashboard")
 @login_required
 def dashboard():
     con = store.db()
     uid = g.user["id"]
-    days = [today(i) for i in range(13, -1, -1)]
+    longest = billing.PERKS[g.plan]["history"]
+    span = max(7, min(longest, request.args.get("days", 14, type=int)))
+    days = [today(i) for i in range(span - 1, -1, -1)]
     rows = con.execute("SELECT day,kind,SUM(n) n FROM stats WHERE user_id=? AND day>=? GROUP BY day,kind",
                        (uid, days[0])).fetchall()
     series = {k: [next((r["n"] for r in rows if r["day"] == d and r["kind"] == k), 0) for d in days]
@@ -117,7 +149,33 @@ def dashboard():
     orders = con.execute("SELECT * FROM orders WHERE user_id=? ORDER BY id DESC LIMIT 8", (uid,)).fetchall()
     breakdown = {kind: con.execute("SELECT ref,SUM(n) n FROM stats WHERE user_id=? AND kind=? GROUP BY ref "
                                    "ORDER BY n DESC LIMIT 6", (uid, kind)).fetchall() for kind in ("source", "device")}
-    return render_template("dashboard.html", days=days, series=series, top=top, orders=orders, breakdown=breakdown,
+    views = con.execute("SELECT COALESCE(SUM(n),0) FROM stats WHERE user_id=? AND kind='view'", (uid,)).fetchone()[0]
+    followers = con.execute("SELECT COUNT(*) FROM follows WHERE user_id=?", (uid,)).fetchone()[0]
+    presses = button_presses(uid, blocks)
+    totals = {}
+    for label, since in (("Today", today()), ("7 days", today(6)), ("All time", "")):
+        got = dict(con.execute("SELECT CASE WHEN kind='view' THEN 'view' ELSE 'press' END k, SUM(n) FROM stats "
+                               "WHERE user_id=? AND kind IN('view','click','tap') AND day>=? GROUP BY k",
+                               (uid, since)).fetchall())
+        totals[label] = (got.get("view", 0), got.get("press", 0))
+    hours = None
+    if g.plan != "free":
+        found = dict(con.execute("SELECT ref,SUM(n) FROM stats WHERE user_id=? AND kind='hour' AND day>=? GROUP BY ref",
+                                 (uid, days[0])).fetchall())
+        hours = [found.get(f"{h:02d}", 0) for h in range(24)]
+    waiting = con.execute("SELECT COUNT(*) FROM questions WHERE user_id=? AND spam=0 AND answer IS NULL", (uid,)).fetchone()[0]
+    status = g.user["status"] if (g.user["status_until"] or 0) > store.now() else ""
+    theme = store.loads(g.user["theme"], {})
+    live = [b for b in blocks if b.get("on")]
+    strength = [("Pick a username", bool(g.user["handle"])), ("Add a profile photo", bool(g.user["avatar"])),
+                ("Write a bio", bool(g.user["bio"])), ("Publish 3 blocks", len(live) >= 3),
+                ("Add a social link", any(b["type"] == "social" for b in live)), ("Style your page", bool(theme))]
+    badges = [("First publish", "Claim a username", bool(g.user["handle"])), ("Builder", "Publish 5 blocks", len(live) >= 5),
+              ("Spotted", "10 profile views", views >= 10), ("Rising", "100 profile views", views >= 100),
+              ("Star", "1,000 profile views", views >= 1000), ("Friendly", "First follower", followers >= 1),
+              ("Crowd", "50 followers", followers >= 50), ("Supporter", "Get Premium or Partner", g.plan != "free")]
+    return render_template("dashboard.html", presses=presses, totals=totals, hours=hours, waiting=waiting, status=status, span=span, longest=longest, strength=strength, badges=badges,
+                           followers=followers, total_views=views, days=days, series=series, top=top, orders=orders, breakdown=breakdown,
                            peak=max(series["view"] + series["click"] + [1]))
 
 
@@ -129,7 +187,7 @@ def editor():
         "bio": g.user["bio"] or "", "category": g.user["category"] or "Creator",
         "discoverable": bool(g.user["discoverable"]), "avatar": g.user["avatar"] or "",
         "theme": pf.clean_theme(store.loads(g.user["theme"], {}), g.plan),
-        "blocks": store.loads(g.user["blocks"], []),
+        "blocks": public_blocks(store.loads(g.user["blocks"], [])),
     }
     con = store.db()
     library = {
@@ -144,15 +202,35 @@ def editor():
     return render_template("editor.html", boot=json.dumps({"state": state, "meta": meta}))
 
 
+def apply_locks(sent, blocks):
+    """Link passwords are stored only as hashes, and the hash never goes to the browser."""
+    old = {b["id"]: b.get("lock", "") for b in store.loads(g.user["blocks"], [])}
+    raw = {str(b.get("id")): b for b in sent if isinstance(b, dict)} if isinstance(sent, list) else {}
+    for b in blocks:
+        r = raw.get(b["id"], {})
+        password = str(r.get("password", ""))[:100]
+        if b["type"] != "link":
+            continue
+        if password and g.plan != "free":
+            b["lock"] = generate_password_hash(password)
+        elif r.get("locked"):
+            b["lock"] = old.get(b["id"], "")
+    return blocks
+
+
+def public_blocks(blocks):
+    return [dict({k: v for k, v in b.items() if k != "lock"}, locked=bool(b.get("lock"))) for b in blocks]
+
+
 def draft_from(data):
     return {
         "handle": str(data.get("handle", "")).strip().lower(),
-        "display_name": str(data.get("display_name", "")).strip()[:60],
+        "display_name": pf.no_ticks(str(data.get("display_name", "")))[:60],
         "bio": str(data.get("bio", "")).strip()[:300],
         "category": data.get("category") if data.get("category") in pf.CATEGORIES else "Other",
         "discoverable": 1 if data.get("discoverable") else 0,
         "theme": pf.clean_theme(data.get("theme"), g.plan),
-        "blocks": pf.clean_blocks(data.get("blocks"), block_limit(g.plan), g.plan),
+        "blocks": apply_locks(data.get("blocks"), pf.clean_blocks(data.get("blocks"), block_limit(g.plan), g.plan)),
     }
 
 
@@ -165,6 +243,26 @@ def preview():
     return render_profile(person, d["theme"], d["blocks"], preview=True)
 
 
+def handle_problem(handle):
+    if (not pf.HANDLE.match(handle) or handle.startswith(".") or len(name_key(handle)) < 3
+            or handle in pf.RESERVED or name_key(handle) in {name_key(r) for r in pf.RESERVED}):
+        return "Username: 3-24 characters, a-z 0-9 _ . only, and not a reserved word."
+    if store.db().execute("SELECT 1 FROM users WHERE replace(replace(handle,'.',''),'_','')=? AND id!=?",
+                          (name_key(handle), g.user["id"])).fetchone():
+        return "That username is taken or too close to an existing one."
+    return ""
+
+
+@bp.get("/dashboard/check-name")
+@login_required
+def check_name():
+    handle = request.args.get("handle", "").strip().lower()[:30]
+    if limited(("checkname", g.user["id"]), 120, 60):
+        abort(429)
+    problem = "" if handle == g.user["handle"] else handle_problem(handle)
+    return jsonify(ok=not problem, message=problem or "Username is available.")
+
+
 @bp.post("/dashboard/save")
 @login_required
 def save():
@@ -172,21 +270,34 @@ def save():
     d = draft_from(data)
     con = store.db()
     handle = d["handle"]
-    if not pf.HANDLE.match(handle) or handle in pf.RESERVED or handle.startswith("."):
-        return jsonify(error="Username: 3-24 characters, a-z 0-9 _ . only, and not a reserved word."), 400
-    if con.execute("SELECT 1 FROM users WHERE handle=? AND id!=?", (handle, g.user["id"])).fetchone():
-        return jsonify(error="That username is taken."), 400
+    if handle != g.user["handle"]:
+        problem = handle_problem(handle)
+        if problem:
+            return jsonify(error=problem), 400
+    shown = plain_name(d["display_name"])
+    if not g.user["verified"] and shown and shown != plain_name(g.user["display_name"]) and any(
+            plain_name(r[0]) == shown for r in con.execute(
+                "SELECT display_name FROM users WHERE verified=1 AND id!=?", (g.user["id"],))):
+        return jsonify(error="A verified account uses that display name. Choose a different one."), 400
+    if g.user["verified"] and g.user["handle"] and handle != g.user["handle"]:
+        return jsonify(error="Verified accounts cannot change username. Ask support."), 400
+    if g.user["verified"] and d["display_name"] != (g.user["display_name"] or ""):
+        store.flag(con, "verified_rename", "medium", g.user["id"],
+                   f"Verified account renamed: {g.user['display_name']} -> {d['display_name']}")
     banned = [r["value"] for r in con.execute("SELECT value FROM blocklist WHERE kind='word'")]
     text = json.dumps([handle, d["display_name"], d["bio"], d["blocks"]]).lower()
     hit = next((w for w in banned if w in text), None)
     if hit:
         store.flag(con, "blocked_content", "medium", g.user["id"], f"Tried to publish blocked term: {hit}")
         return jsonify(error="Your profile contains a blocked link or word."), 400
-    con.execute("UPDATE users SET handle=?,display_name=?,bio=?,category=?,discoverable=?,theme=?,blocks=? WHERE id=?",
-                (handle, d["display_name"], d["bio"], d["category"], d["discoverable"],
-                 json.dumps(d["theme"]), json.dumps(d["blocks"]), g.user["id"]))
+    try:
+        con.execute("UPDATE users SET handle=?,display_name=?,bio=?,category=?,discoverable=?,theme=?,blocks=? WHERE id=?",
+                    (handle, d["display_name"], d["bio"], d["category"], d["discoverable"],
+                     json.dumps(d["theme"]), json.dumps(d["blocks"]), g.user["id"]))
+    except sqlite3.IntegrityError:  # someone claimed it a moment ago
+        return jsonify(error="That username is taken."), 400
     store.log(con, g.user["id"], "profile_saved", handle, client_ip())
-    return jsonify(ok=True, url=f"/{handle}", blocks=d["blocks"], theme=d["theme"])
+    return jsonify(ok=True, url=f"/{handle}", blocks=public_blocks(d["blocks"]), theme=d["theme"])
 
 
 @bp.post("/dashboard/upload/<kind>")
@@ -289,6 +400,25 @@ def theme_delete(tid):
     return jsonify(ok=True)
 
 
+@bp.get("/dashboard/analytics.csv")
+@login_required
+def analytics_csv():
+    since = today(billing.PERKS[g.plan]["history"] - 1)
+    rows = store.db().execute("SELECT day,kind,ref,n FROM stats WHERE user_id=? AND day>=? ORDER BY day",
+                              (g.user["id"], since)).fetchall()
+    return csv_file("my-analytics", ["day", "kind", "detail", "count"], rows)
+
+
+def csv_file(name, header, rows):
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(header)
+    # a cell starting with = + - @ would run as a formula in a spreadsheet
+    writer.writerows([["'" + v if isinstance(v, str) and v[:1] in "=+-@\t\r" and v else v for v in row] for row in rows])
+    return out.getvalue(), {"Content-Type": "text/csv; charset=utf-8",
+                            "Content-Disposition": f"attachment; filename={name}.csv"}
+
+
 @bp.get("/dashboard/export")
 @login_required
 def export_me():
@@ -297,9 +427,10 @@ def export_me():
     keys = ("email", "name", "handle", "display_name", "bio", "category", "plan", "plan_expires", "created_at")
     data = {k: g.user[k] for k in keys}
     data["theme"] = store.loads(g.user["theme"], {})
-    data["blocks"] = store.loads(g.user["blocks"], [])
+    data["blocks"] = public_blocks(store.loads(g.user["blocks"], []))
     for table, columns in (("orders", "id,plan,amount_paise,status,utr,created_at"),
-                           ("messages", "name,contact,body,created_at"), ("themes", "name,theme")):
+                           ("messages", "name,contact,body,created_at"), ("themes", "name,theme"),
+                           ("questions", "body,answer,created_at"), ("links", "code,url,title,clicks")):
         data[table] = [dict(r) for r in con.execute(f"SELECT {columns} FROM {table} WHERE user_id=?", (uid,))]
     return jsonify(data), {"Content-Disposition": "attachment; filename=my-data.json"}
 
@@ -330,7 +461,13 @@ def remove_user(uid):
             except OSError:
                 pass
     con.execute("DELETE FROM replies WHERE ticket_id IN(SELECT id FROM tickets WHERE user_id=?)", (uid,))
-    for table in ("stats", "messages", "tickets", "media", "themes"):
+    con.execute("DELETE FROM follows WHERE follower_id=?", (uid,))
+    con.execute("DELETE FROM guestbook WHERE author_id=?", (uid,))
+    con.execute("DELETE FROM blocked WHERE blocked_id=?", (uid,))
+    con.execute("UPDATE messages SET sender_id=NULL WHERE sender_id=?", (uid,))
+    con.execute("UPDATE questions SET asker_id=NULL WHERE asker_id=?", (uid,))
+    for table in ("stats", "messages", "tickets", "media", "themes", "follows", "reactions", "votes", "subscribers",
+                  "questions", "guestbook", "links", "notices", "blocked"):
         con.execute(f"DELETE FROM {table} WHERE user_id=?", (uid,))
     con.execute("DELETE FROM users WHERE id=?", (uid,))
     store.log(con, uid, "account_deleted")
@@ -427,7 +564,7 @@ def partner():
                 flash("That code is taken.")
             else:
                 con.execute("UPDATE users SET ref_code=?, partner_title=?, partner_message=? WHERE id=?",
-                            (code, request.form.get("title", "")[:30], request.form.get("message", "")[:300], uid))
+                            (code, pf.no_ticks(request.form.get("title", ""))[:30], request.form.get("message", "")[:300], uid))
                 flash("Partner branding saved.")
         elif action == "payout":
             upi = request.form.get("upi", "").strip()[:60]
@@ -446,6 +583,7 @@ def partner():
                 con.execute("COMMIT")
         return redirect(url_for("site.partner"))
     stats = {
+        "clicks": con.execute("SELECT COALESCE(SUM(n),0) FROM stats WHERE user_id=? AND kind='refclick'", (uid,)).fetchone()[0],
         "signups": con.execute("SELECT COUNT(*) FROM users WHERE referred_by=?", (uid,)).fetchone()[0],
         "paid": con.execute("SELECT COUNT(DISTINCT user_id) FROM commissions WHERE partner_id=?", (uid,)).fetchone()[0],
         "balance": billing.balance(con, uid),
@@ -461,12 +599,23 @@ def partner():
         payouts=con.execute("SELECT * FROM payouts WHERE partner_id=? ORDER BY id DESC LIMIT 20", (uid,)).fetchall())
 
 
+@bp.get("/partner/qr")
+@login_required
+def partner_qr():
+    if g.plan != "partner":
+        abort(404)
+    base = current_app.config["BASE_URL"] or request.url_root.rstrip("/")
+    return billing.qr_svg(f"{base}/r/{g.user['ref_code']}"), {"Content-Type": "image/svg+xml"}
+
+
 @bp.get("/r/<code>")
 def referral(code):
     p = store.db().execute("SELECT * FROM users WHERE ref_code=? AND banned=0", (code.upper(),)).fetchone()
     if not p or billing.effective_plan(p) != "partner":
         return redirect(url_for("site.home"))
     session["ref"] = p["ref_code"]
+    if not limited(("ref", client_ip(), p["id"]), 1, 3600):
+        bump(p["id"], "refclick")
     return render_template("referral.html", p=p)
 
 
@@ -482,6 +631,29 @@ def render_profile(person, theme, blocks, preview=False):
         if not preview and ((b.get("start") and clock < b["start"]) or (b.get("end") and clock > b["end"])):
             continue
         b = dict(b)
+        if b["type"] in pf.PREMIUM_BLOCKS and plan == "free":
+            continue
+        if b["type"] in ("schedule", "stats", "timeline"):
+            b["pairs"] = [(k.strip()[:40], v.strip()[:80]) for k, v in
+                          (line.split(":", 1) for line in b["text"].splitlines() if ":" in line)][:20]
+        if b["type"] == "poll":
+            options = [line.strip()[:60] for line in b["text"].splitlines() if line.strip()][:6]
+            counts = dict(store.db().execute("SELECT choice,COUNT(*) FROM votes WHERE user_id=? AND block_id=? "
+                                             "GROUP BY choice", (person["id"], b["id"])).fetchall())
+            total = sum(counts.values())
+            b["total"] = total
+            b["options"] = [(i, o, round(100 * counts.get(i, 0) / total) if total else 0) for i, o in enumerate(options)]
+        if b["type"] == "tip" and b["url"]:
+            link = "upi://pay?" + urlencode({"pa": b["url"], "pn": person["display_name"] or person["handle"], "cu": "INR"})
+            b["pay"], b["qr"] = link, billing.qr_svg(link)
+        if b["type"] == "ask":
+            b["answers"] = store.db().execute("SELECT body,answer FROM questions WHERE user_id=? AND answer IS NOT NULL "
+                                              "ORDER BY answered_at DESC, id DESC LIMIT 5", (person["id"],)).fetchall()
+        if b["type"] == "guestbook":
+            b["notes"] = store.db().execute(
+                "SELECT x.id,x.body,x.author_id,u.handle,u.verified FROM guestbook x JOIN users u ON u.id=x.author_id "
+                "WHERE x.user_id=? AND x.spam=0 AND u.banned=0 AND u.hidden=0 ORDER BY x.id DESC LIMIT 8",
+                (person["id"],)).fetchall()
         if b["type"] == "skills":
             b["bars"] = [(name.strip()[:30], min(100, int(value))) for name, value in
                          re.findall(r"^([^:\n]+):\s*(\d{1,3})", b["text"], re.M)][:20]
@@ -495,7 +667,16 @@ def render_profile(person, theme, blocks, preview=False):
     if theme.get("show_views"):
         views = store.db().execute("SELECT COALESCE(SUM(n),0) FROM stats WHERE user_id=? AND kind='view'",
                                    (person["id"],)).fetchone()[0]
-    return render_template("profile.html", views=views, p=person, t=theme, plan=plan, preview=preview, socials=socials,
+    con = store.db()
+    uid = person["id"]
+    social = {
+        "followers": con.execute("SELECT COUNT(*) FROM follows WHERE user_id=?", (uid,)).fetchone()[0],
+        "following": bool(g.user and con.execute("SELECT 1 FROM follows WHERE follower_id=? AND user_id=?",
+                                                 (g.user["id"], uid)).fetchone()),
+        "reactions": dict(con.execute("SELECT kind,COUNT(*) FROM reactions WHERE user_id=? GROUP BY kind", (uid,)).fetchall()),
+    }
+    status = person["status"] if (person["status_until"] or 0) > store.now() else ""
+    return render_template("profile.html", status=status, social=social, views=views, p=person, t=theme, plan=plan, preview=preview, socials=socials,
                            blocks=[b for b in shown if b["type"] != "social"])
 
 
@@ -511,6 +692,7 @@ def public_profile(handle):
     mine = g.user and g.user["id"] == person["id"]
     if not mine and not limited(("view", client_ip(), person["id"]), 1, 600):
         bump(person["id"], "view")
+        bump(person["id"], "hour", datetime.now(IST).strftime("%H"))
         agent = request.headers.get("User-Agent", "").lower()
         bump(person["id"], "device", "mobile" if any(x in agent for x in ("android", "iphone", "mobile")) else "desktop")
         source = urlparse(request.referrer or "").netloc.lower().removeprefix("www.")
@@ -520,13 +702,14 @@ def public_profile(handle):
 
 @bp.get("/<handle>/qr")
 def profile_qr(handle):
-    person = store.db().execute("SELECT handle FROM users WHERE handle=? AND banned=0 AND hidden=0",
+    person = store.db().execute("SELECT id,handle FROM users WHERE handle=? AND banned=0 AND hidden=0",
                                 (handle.lower(),)).fetchone() or abort(404)
+    press(person["id"], "qr")
     base = current_app.config["BASE_URL"] or request.url_root.rstrip("/")
     return billing.qr_svg(f"{base}/{person['handle']}"), {"Content-Type": "image/svg+xml"}
 
 
-@bp.get("/go/<handle>/<bid>")
+@bp.route("/go/<handle>/<bid>", methods=["GET", "POST"])
 def go(handle, bid):
     person = store.db().execute("SELECT * FROM users WHERE handle=? AND banned=0 AND hidden=0", (handle,)).fetchone()
     if not person:
@@ -534,12 +717,20 @@ def go(handle, bid):
     block = next((b for b in store.loads(person["blocks"], []) if b["id"] == bid and b.get("on")), None)
     if not block or not block["url"]:
         abort(404)
-    if not limited(("click", client_ip(), person["id"], bid), 1, 60):
-        bump(person["id"], "click", bid)
+    if block.get("lock"):
+        wrong = False
+        if request.method == "POST":
+            if limited(("unlock", client_ip(), person["id"], bid), 8, 600):
+                abort(429)
+            wrong = not check_password_hash(block["lock"], request.form.get("password", ""))
+        if request.method == "GET" or wrong:
+            return render_template("unlock.html", title=block["title"], wrong=wrong)
+    press(person["id"], bid, "click")
     return redirect(block["url"])
 
 
 @bp.post("/report/<handle>")
+@login_required
 def report(handle):
     con = store.db()
     person = con.execute("SELECT id FROM users WHERE handle=?", (handle,)).fetchone() or abort(404)

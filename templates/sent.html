@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Sent{% endblock %}
+{% block body %}
+<h2>My messages</h2>
+{% for m in messages %}<div class="card liquid-glass"><span class="muted">To <a class="raw" href="/{{ m.handle }}">@{{ m.handle }}</a> · {{ m.created_at|when }}</span><p class="raw" style="white-space:pre-line;overflow-wrap:anywhere">{{ m.body }}</p>
+{% if m.reply %}<p><b>Reply</b></p><p class="raw" style="white-space:pre-line;overflow-wrap:anywhere">{{ m.reply }}</p>{% else %}<span class="muted">No reply yet.</span>{% endif %}</div>
+{% else %}<div class="card liquid-glass">You have not sent any messages.</div>{% endfor %}
+<h2>My questions</h2>
+{% for q in questions %}<div class="card liquid-glass"><span class="muted">To <a class="raw" href="/{{ q.handle }}">@{{ q.handle }}</a> · {{ q.created_at|when }}</span><p class="raw">{{ q.body }}</p>
+{% if q.answer %}<p><b>Answer</b></p><p class="raw" style="white-space:pre-line">{{ q.answer }}</p>{% else %}<span class="muted">No answer yet.</span>{% endif %}</div>
+{% else %}<div class="card liquid-glass">You have not asked anything.</div>{% endfor %}
+{% endblock %}

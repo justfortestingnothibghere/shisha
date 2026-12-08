@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_badge.html" import tick %}{% block body %}
+<div class="hero">
+  <div>
+    <h1><span class="line-in">One link.</span><br><span class="line-in">Made of glass.</span></h1>
+    <p>A profile page for YouTubers, Instagrammers, developers and everyone else. Put all your links, videos and music in one place and shape every pixel of it.</p>
+    <div class="claim liquid-glass" data-glass><span class="muted raw">/yourname</span><a class="btn primary big" href="/login">Claim your link</a></div>
+    <p class="muted">Free to start{% if count > 10 %} · {{ count }} profiles live{% endif %}</p>
+  </div>
+  <div class="phone liquid-glass" data-glass aria-hidden="true">
+    <div class="face"></div><h3>Aisha Khan</h3><p class="muted">Creator · Developer</p>
+    <div class="line">▶ My latest video</div><div class="line">⌥ GitHub projects</div><div class="line">◎ Instagram</div><div class="line">✈ Telegram channel</div>
+  </div>
+</div>
+{% if spotlight %}<section><h2>Partner spotlight</h2><div class="grid">{% for p in spotlight %}<a class="card person liquid-glass liquid-glass--hover" href="/{{ p.handle }}">{% if p.avatar %}<img src="{{ p.avatar }}" alt="">{% else %}<span class="avatar-sm raw">{{ (p.display_name or p.handle)[0]|upper }}</span>{% endif %}<h3 class="raw">{{ p.display_name or p.handle }}{% if p.verified %} {{ tick() }}{% endif %}</h3><div class="muted">★ {% if p.partner_title %}<span class="raw">{{ p.partner_title }}</span>{% else %}Partner{% endif %}</div></a>{% endfor %}</div></section>{% endif %}
+{% if featured %}<section><h2>Featured creators</h2><div class="grid">{% for p in featured %}<a class="card person liquid-glass liquid-glass--hover" href="/{{ p.handle }}">{% if p.avatar %}<img src="{{ p.avatar }}" alt="">{% else %}<span class="avatar-sm raw">{{ (p.display_name or p.handle)[0]|upper }}</span>{% endif %}<h3 class="raw">{{ p.display_name or p.handle }}{% if p.verified %} {{ tick() }}{% endif %}</h3><div class="muted raw">@{{ p.handle }} · {{ p.category }}</div></a>{% endfor %}</div></section>{% endif %}
+<section>
+  <h2>Customise everything</h2>
+  <div class="grid">
+    {% for title, text in [
+      ('15 glass themes', 'Start from a preset, then change every glow, text and accent colour.'),
+      ('Liquid refraction', 'Edges bend the background like real glass in Chrome and Edge.'),
+      ('Build with blocks', '15 block types: projects, gallery, FAQ, skills, contact form, YouTube, Spotify and more.'),
+      ('Your own shape', 'Blur, tint, corner roundness, width, fonts, photo shape and layout.'),
+      ('Live preview', 'See every change before you publish it.'),
+      ('Know your audience', 'Views, clicks, devices and where visitors came from.'),
+      ('Effects that move', 'Aurora, bubbles, stars, waves, tilt cards and cursor spotlight.'),
+      ('Messages inbox', 'Visitors can write to you, with spam kept apart.'),
+      ('One-tap templates', 'Ready layouts for YouTubers, developers, musicians and shops.'),
+      ('Followers and reactions', 'People can follow you and drop a heart or a fire on your page.'),
+      ('Polls and schedules', 'Ask your audience, show your stream timings and your journey.'),
+      ('Earn and collect', 'Premium pages get a UPI tip button, email list and locked links.')] %}
+    <div class="card liquid-glass liquid-glass--hover" data-glass><h3>{{ title }}</h3><p class="muted">{{ text }}</p></div>
+    {% endfor %}
+  </div>
+</section>
+<section>
+  <h2>For every kind of creator</h2>
+  <div class="row">{% for c in categories %}<a class="liquid-glass-chip" href="/explore?cat={{ c }}">{{ c }}</a>{% endfor %}</div>
+</section>
+<section>
+  <h2>Earn as a partner</h2>
+  <div class="card liquid-glass" data-glass><p>Partners get their own referral code, partner-only themes, a custom badge and invite page, and {{ g.s.commission_pct }}% of what their referrals pay.</p><a class="btn primary" href="/pricing">See plans</a></div>
+</section>
+{% endblock %}

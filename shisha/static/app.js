@@ -35,3 +35,33 @@
   }
   if ($('[data-countdown]')) { tick(); setInterval(tick, 1000); }
 })();
+
+(function () {
+  if (!document.body.classList.contains('site') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var bar = document.createElement('div');
+  bar.id = 'progress';
+  document.body.appendChild(bar);
+  addEventListener('scroll', function () {
+    var max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = 'scaleX(' + (max > 0 ? scrollY / max : 0) + ')';
+  }, { passive: true });
+  if ('IntersectionObserver' in window) {
+    var seen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('seen'); seen.unobserve(e.target); }
+      });
+    }, { threshold: 0.05 });
+    document.querySelectorAll('.grid > .card, section > h2').forEach(function (n) {
+      if (n.getBoundingClientRect().top > innerHeight) { n.classList.add('reveal'); seen.observe(n); }
+    });
+  }
+  document.querySelectorAll('[data-count]').forEach(function (n) {
+    var end = +n.dataset.count, start = performance.now();
+    if (!end) return;
+    (function step(t) {
+      var k = Math.max(0, Math.min(1, (t - start) / 900));
+      n.textContent = Math.round(end * k);
+      if (k < 1) requestAnimationFrame(step);
+    })(start);
+  });
+})();

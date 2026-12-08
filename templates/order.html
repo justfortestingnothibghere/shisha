@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Payment{% endblock %}
+{% block body %}
+<div class="center liquid-glass card" id="order" data-status="{{ status }}" data-left="{{ left }}" data-url="/pay/order/{{ o.id }}/status">
+  <h3>Order #{{ o.id }} · {{ o.plan|plan_name }}</h3>
+  <span class="badge {{ status }}">{{ status }}</span>
+  {% if status == 'paid' %}<p>Payment confirmed. Your plan is active.</p><a class="btn primary" href="/dashboard/edit">Customise now</a>
+  {% elif status in ['pending', 'review'] %}
+    <div class="price">{{ o.amount_paise|rupees }}</div>
+    <p><b>Pay this exact amount, including paise.</b> That is how we know the payment is yours.</p>
+    {% if status == 'pending' %}<div class="qr">{{ qr|safe }}</div>
+    <p><a class="btn primary" href="{{ link }}">Open UPI app</a> <button type="button" data-copy="{{ g.s.upi_id }}">Copy <span class="raw">{{ g.s.upi_id }}</span></button></p>
+    <p class="muted">Time left <span id="clock">{{ left // 60 }}:{{ '%02d' % (left % 60) }}</span> · this page updates by itself</p>
+    {% else %}<p>We found something to check. An admin will confirm it.</p>{% endif %}
+    <form method="post" action="/pay/order/{{ o.id }}/utr"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="field"><span>Paid? Add the UTR / transaction ID (helps verification)</span><input name="utr" value="{{ o.utr or '' }}"></label><button>Save</button></form>
+  {% else %}<p>This order is closed. If you already paid, send your transaction ID to <span class="raw">{{ g.s.owner_email }}</span>.</p><a class="btn" href="/pricing">Start a new order</a>{% endif %}
+</div>
+{% endblock %}

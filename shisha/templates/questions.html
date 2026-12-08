@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Questions{% endblock %}
+{% block body %}
+<h2>Questions for you</h2>
+<p class="muted">The sender’s name is hidden from you. Only the ones you answer appear on your page. Add an “ask” block to receive them.</p>
+<div class="row"><a class="btn {{ 'primary' if not spam }}" href="/questions">Inbox</a><a class="btn {{ 'primary' if spam }}" href="/questions?spam=1">Spam</a></div>
+{% for q in rows %}<form method="post" class="card liquid-glass"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ q.id }}">
+  <p class="raw">{{ q.body }}</p><span class="muted">{{ q.created_at|when }}</span>
+  <textarea class="raw" name="answer" rows="2" maxlength="600" placeholder="Your answer">{{ q.answer or '' }}</textarea>
+  <div class="row"><button class="primary">{{ 'Update' if q.answer else 'Publish answer' }}</button>{% if q.asker_id %}<button name="action" value="block" data-confirm="Block this sender?">Block sender</button>{% endif %}<button name="action" value="delete" data-confirm="Delete this question?">Delete</button></div>
+</form>{% else %}<p>No questions here.</p>{% endfor %}
+{% endblock %}

@@ -1,11 +1,28 @@
 (function () {
+  function count(name) {
+    var d = document.body.dataset;
+    if (d.handle) fetch('/s/tap/' + d.handle + '/' + name, { method: 'POST', headers: { 'X-CSRF': d.token }, keepalive: true }).catch(function () {});
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-share]')) count('share');
+    else if (e.target.closest('[data-tap]')) count('tip');
+  });
   var share = document.querySelector('[data-share]');
   if (share) share.addEventListener('click', function () {
     var url = location.href.split('?')[0];
     if (navigator.share) navigator.share({ title: document.title, url: url }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { share.textContent = 'Link copied'; });
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { share.textContent = 'Link copied'; }, function () { prompt('Copy this link', url); });
   });
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (document.body.dataset.confetti) for (var i = 0; i < 70; i++) {
+    var c = document.createElement('span');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--accent)'][i % 4];
+    c.style.animationDuration = 2 + Math.random() * 2 + 's';
+    document.body.appendChild(c);
+    setTimeout(function (n) { n.remove(); }, 4200, c);
+  }
   var mode = document.body.dataset.cursor, spot, last = 0;
   if (mode === 'spotlight') { spot = document.createElement('div'); spot.className = 'spot'; document.body.appendChild(spot); }
   addEventListener('pointermove', function (e) {

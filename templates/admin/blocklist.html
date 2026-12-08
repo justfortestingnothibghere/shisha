@@ -1,0 +1,4 @@
+{% extends "admin/base.html" %}{% block admin %}
+<form class="card liquid-glass row" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><select name="kind" style="width:auto"><option value="word">Word or domain</option><option value="ip">IP address</option></select><input name="value" style="max-width:20rem" placeholder="scam-site.com"><button class="primary">Block</button></form>
+<form class="card liquid-glass table" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><table>{% for r in rows %}<tr><td>{{ r.kind }}</td><td>{{ r.value }}</td><td><button name="remove" value="{{ r.id }}">Remove</button></td></tr>{% else %}<tr><td>Empty.</td></tr>{% endfor %}</table></form>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% extends "admin/base.html" %}{% block admin %}
+{% for t in rows %}<div class="card liquid-glass"><h3>#{{ t.id }} <span class="raw">{{ t.subject }}</span> <span class="badge">{{ t.status }}</span></h3><a class="raw" href="/admin/users/{{ t.user_id }}">{{ t.email }}</a>
+{% for r in threads[t.id] %}<p style="white-space:pre-line;overflow-wrap:anywhere"><b>{{ 'Admin' if r.from_admin else 'User' }}</b> <span class="muted">{{ r.created_at|when }}</span><br><span class="raw">{{ r.body }}</span></p>{% endfor %}
+<form method="post" class="row"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="ticket" value="{{ t.id }}"><input name="body" placeholder="Reply" style="flex:1"><button class="primary" name="action" value="reply">Reply</button><button name="action" value="close">Close</button></form></div>
+{% else %}<div class="card liquid-glass">No tickets.</div>{% endfor %}{% endblock %}

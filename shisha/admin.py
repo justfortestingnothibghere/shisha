@@ -82,7 +82,7 @@ def user_action(uid):
     elif action == "unban":
         con.execute("UPDATE users SET banned=0, ban_reason=NULL WHERE id=?", (uid,))
     elif action in ("verify", "unverify"):
-        con.execute("UPDATE users SET verified=? WHERE id=?", (int(action == "verify"), uid))
+        con.execute("UPDATE users SET verified=?, verify_invite=0 WHERE id=?", (int(action == "verify"), uid))
     elif action in ("hide", "unhide"):
         con.execute("UPDATE users SET hidden=? WHERE id=?", (int(action == "hide"), uid))
     elif action == "plan":
@@ -196,7 +196,7 @@ def partners():
 NUMERIC = {"price_pro": (1, 100000), "price_partner": (1, 100000), "commission_pct": (0, 90),
            "referral_discount_pct": (0, 90), "min_payout": (1, 100000), "free_block_limit": (1, 200),
            "order_minutes": (5, 1440), "backup_hours": (1, 720), "backup_keep": (1, 60)}
-TOGGLES = ("maintenance", "signups_open", "auto_approve", "require_dkim", "auto_backup", "small_caps")
+TOGGLES = ("maintenance", "signups_open", "auto_approve", "require_dkim", "auto_backup", "small_caps", "type_background")
 SELECTS = {"ui_font": ("holy-winter", "inter"), "headline_font": ("urban-jungle", "holy-winter", "inter")}
 
 

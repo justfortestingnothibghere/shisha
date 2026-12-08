@@ -9,9 +9,9 @@ from . import db as store
 PLAN_RANK = {"free": 0, "pro": 1, "partner": 2}
 PERIOD = 30 * 86400
 # what each plan gets; the free block limit is also editable in Admin -> Settings
-PERKS = {"free": {"blocks": 12, "images": 10, "themes": 1},
-         "pro": {"blocks": 500, "images": 150, "themes": 20},
-         "partner": {"blocks": 500, "images": 500, "themes": 50}}
+PERKS = {"free": {"blocks": 12, "images": 10, "themes": 1, "history": 14, "links": 3},
+         "pro": {"blocks": 500, "images": 150, "themes": 20, "history": 90, "links": 50},
+         "partner": {"blocks": 500, "images": 500, "themes": 50, "history": 365, "links": 300}}
 PLAN_NAMES = {"free": "Free", "pro": "Premium", "partner": "Partner"}
 
 

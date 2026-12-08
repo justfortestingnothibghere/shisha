@@ -423,6 +423,251 @@ class AppTest(unittest.TestCase):
             self.assertEqual(admin.get("/static/fonts/" + name).status_code, 200)
         self.assertEqual(admin.get("/admin/media").status_code, 200)
 
+    def get_page(self, url="/maker", client=None):
+        return (client or self.app.test_client()).get(url).get_data(as_text=True)
+
+    def upgrade(self, email, plan="pro"):
+        self.con.execute("UPDATE users SET plan=?, plan_expires=? WHERE email=?", (plan, store.now() + 999, email))
+
+    def test_blue_tick_is_invite_only_and_cannot_be_faked(self):
+        user = self.login("a@x.com")
+        out = self.save(user, handle="maker", display_name="Real \u2714 Star \u2705").get_json()
+        self.assertTrue(out["ok"])
+        self.assertNotIn("\u2714", self.user("a@x.com")["display_name"])
+        self.assertEqual(self.post(user, "/verification", {"answer": "accept"}).status_code, 404)
+        self.assertEqual(self.post(user, "/admin/verification", {"who": "maker", "action": "grant"}).status_code, 404)
+        self.assertNotIn("vbadge\" viewBox", self.get_page())
+        admin = self.login(ADMIN)
+        self.post(admin, "/admin/verification", {"who": "@maker", "action": "invite"})
+        self.assertIn('<span class="raw">a@x.com</span>', self.get_page("/admin/verification", admin))
+        from shisha import keep_raw
+        self.assertNotIn("<script>", str(keep_raw("<script>@x.com")))
+        self.assertIn("invited to get the blue tick", self.get_page("/dashboard", user))
+        self.post(user, "/verification", {"answer": "accept"})
+        self.assertEqual(self.user("a@x.com")["verified"], 1)
+        self.assertIn('aria-label="Verified"', self.get_page())
+        self.assertEqual(self.save(user, handle="impostor").status_code, 400)
+        self.upgrade("a@x.com")
+        css = self.save(user, handle="maker", theme={"custom_css": ".p-name:after{content:'x'}"}).get_json()
+        self.assertEqual(css["theme"]["custom_css"], "")
+        self.post(admin, "/admin/verification", {"id": self.user("a@x.com")["id"], "action": "revoke"})
+        self.assertEqual(self.user("a@x.com")["verified"], 0)
+
+    def test_follow_react_vote_subscribe(self):
+        owner = self.login("a@x.com")
+        blocks = [{"id": "poll1", "type": "poll", "title": "Best?", "text": "A\nB"},
+                  {"id": "subs1", "type": "subscribe"}, {"id": "tip01", "type": "tip", "url": "me@okbank"},
+                  {"type": "schedule", "text": "Mon: 8 PM"}, {"type": "stats", "text": "Subs: 10K"},
+                  {"type": "timeline", "text": "2024: Start"}, {"type": "ticker", "text": "hello"}]
+        free = self.save(owner, handle="maker", blocks=blocks).get_json()["blocks"]
+        self.assertFalse([b for b in free if b["type"] in ("tip", "subscribe")])
+        self.upgrade("a@x.com")
+        self.save(owner, handle="maker", blocks=blocks)
+        fan = self.login("fan@x.com", ip="4.4.4.4")
+        self.post(fan, "/s/follow/maker")
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM follows").fetchone()[0], 1)
+        self.assertIn("maker", self.get_page("/following", fan))
+        for _ in range(3):
+            self.post(fan, "/s/react/maker/fire")
+            self.post(fan, "/s/vote/maker/poll1", {"choice": "1"})
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM reactions").fetchone()[0], 1)
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM votes").fetchone()[0], 1)
+        self.assertEqual(self.post(fan, "/s/vote/maker/poll1", {"choice": "9"}).status_code, 400)
+        self.assertEqual(self.post(fan, "/s/subscribe/maker/subs1", {"email": "f@x.com"}).status_code, 400)
+        self.post(fan, "/s/subscribe/maker/subs1", {"email": "=cmd@x.com", "consent": "on"})
+        self.con.execute("INSERT INTO subscribers(user_id,email,created_at) SELECT id,'=cmd@x.com',1 FROM users WHERE handle='maker'")
+        csv_text = self.post(owner, "/subscribers").get_data(as_text=True)
+        self.assertIn("'=cmd@x.com", csv_text)
+        self.assertNotIn("cmd@", self.get_page("/subscribers", fan))
+        page = self.get_page()
+        for expected in ("100%", "upi://pay?pa=me%40okbank", "8 PM", "10K", "2024"):
+            self.assertIn(expected, page)
+        self.post(fan, "/s/follow/maker")
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM follows").fetchone()[0], 0)
+        card = self.app.test_client().get("/s/card/maker")
+        self.assertIn("BEGIN:VCARD", card.get_data(as_text=True))
+
+    def test_locked_links(self):
+        c = self.login("a@x.com")
+        self.upgrade("a@x.com")
+        block = {"id": "lock1", "type": "link", "title": "Secret", "url": "https://example.com/vip", "password": "open123"}
+        out = self.save(c, handle="maker", blocks=[block]).get_json()["blocks"][0]
+        self.assertTrue(out["locked"])
+        self.assertNotIn("lock", out)
+        self.assertNotIn("scrypt", self.get_page("/dashboard/edit", c))
+        self.assertNotIn("example.com/vip", self.get_page())
+        self.save(c, handle="maker", blocks=[out])  # saving again keeps the lock
+        visitor = self.login("v@x.com", ip="4.4.4.4")
+        self.assertEqual(visitor.get("/go/maker/lock1").status_code, 200)
+        self.assertEqual(self.post(visitor, "/go/maker/lock1", {"password": "no"}).status_code, 200)
+        self.assertEqual(self.post(visitor, "/go/maker/lock1", {"password": "open123"}).location, "https://example.com/vip")
+
+    def test_dashboard_history_partner_funnel_and_delete(self):
+        c = self.login("a@x.com")
+        self.assertIn("Last 14 days", self.get_page("/dashboard?days=365", c))
+        self.upgrade("a@x.com", "partner")
+        self.con.execute("UPDATE users SET ref_code='FUNNEL1'")
+        self.assertIn("Last 365 days", self.get_page("/dashboard?days=999", c))
+        self.app.test_client().get("/r/FUNNEL1")
+        self.assertIn('data-count="1"', self.get_page("/partner", c))
+        self.assertIn("<svg", self.get_page("/partner/qr", c))
+        self.assertEqual(c.get("/dashboard/analytics.csv").status_code, 200)
+        self.save(c, handle="maker", blocks=[])
+        other = self.login("b@x.com", ip="2.2.2.2")
+        self.post(other, "/s/follow/maker")
+        self.post(c, "/dashboard/delete", {"confirm": "DELETE"})
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM follows").fetchone()[0], 0)
+
+    def test_questions_guestbook_status(self):
+        owner = self.login("a@x.com")
+        self.save(owner, handle="maker", blocks=[{"id": "ask01", "type": "ask"}, {"id": "book1", "type": "guestbook"}])
+        fan = self.login("f@x.com", ip="5.5.5.5")
+        self.assertEqual(self.post(fan, "/s/sign/maker", {"body": "hi"}).status_code, 400)  # needs a username
+        self.save(fan, handle="fanboy", blocks=[])
+        self.post(fan, "/s/ask/maker", {"body": "Which camera?"})
+        self.assertNotIn("Which camera?", self.get_page())  # unanswered stays private
+        qid = self.con.execute("SELECT id FROM questions").fetchone()[0]
+        self.post(fan, "/questions", {"id": qid, "answer": "hacked"})
+        self.assertIsNone(self.con.execute("SELECT answer FROM questions").fetchone()[0])
+        self.post(owner, "/questions", {"id": qid, "answer": "A phone"})
+        self.assertIn("Which camera?", self.get_page())
+        self.post(fan, "/s/sign/maker", {"body": "Great page <script>"})
+        page = self.get_page()
+        self.assertIn("Great page &lt;script&gt;", page)
+        note = self.con.execute("SELECT id FROM guestbook").fetchone()[0]
+        stranger = self.login("z@x.com", ip="6.6.6.6")
+        self.post(stranger, f"/s/unsign/{note}")
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM guestbook").fetchone()[0], 1)
+        self.post(owner, f"/s/unsign/{note}")
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM guestbook").fetchone()[0], 0)
+        self.post(owner, "/status", {"status": "Live tonight \u2714", "days": "7"})
+        self.assertIn("Live tonight", self.get_page())
+        self.assertNotIn("\u2714", self.get_page())
+        self.con.execute("UPDATE users SET status_until=1")
+        self.assertNotIn("Live tonight", self.get_page())
+
+    def test_short_links_top_hours_manifest(self):
+        c = self.login("a@x.com")
+        self.save(c, handle="maker", blocks=[], discoverable=True)
+        for bad in ("https://grabify.link/a", "javascript:alert(1)", "https://bit.ly/x", "http://localhost/x"):
+            self.post(c, "/links", {"url": bad})
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM links").fetchone()[0], 0)
+        for i in range(5):
+            self.post(c, "/links", {"url": f"https://example.com/{i}", "code": "mine"})
+        codes = [r[0] for r in self.con.execute("SELECT code FROM links")]
+        self.assertEqual(len(codes), 3)
+        self.assertNotIn("mine", codes)
+        visitor = self.app.test_client()
+        r = visitor.get(f"/l/{codes[0]}")
+        self.assertIn("You are leaving", r.get_data(as_text=True))
+        self.upgrade("a@x.com")
+        self.post(c, "/links", {"url": "https://example.com/vip", "code": "mine"})
+        self.assertEqual(visitor.get("/l/mine").location, "https://example.com/vip")
+        admin = self.login(ADMIN, ip="9.9.9.9")
+        self.post(admin, "/admin/community", {"toggle": "mine"})
+        self.assertEqual(visitor.get("/l/mine").status_code, 404)
+        self.assertEqual(c.get("/admin/community").status_code, 404)
+        visitor.get("/maker")
+        self.assertIn("Best time to post", self.get_page("/dashboard", c))
+        self.assertIn("maker", self.get_page("/top"))
+        self.assertEqual(visitor.get("/manifest.webmanifest").get_json()["display"], "standalone")
+        self.assertEqual(visitor.get("/static/icon-192.png").status_code, 200)
+        self.post(c, "/dashboard/delete", {"confirm": "DELETE"})
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM links").fetchone()[0], 0)
+
+    def test_actions_need_sign_in_and_return_you_there(self):
+        owner = self.login("a@x.com")
+        self.upgrade("a@x.com")
+        self.save(owner, handle="maker", blocks=[
+            {"id": "ask01", "type": "ask"}, {"id": "book1", "type": "guestbook"}, {"id": "cont1", "type": "contact"},
+            {"id": "poll1", "type": "poll", "text": "A\nB"}, {"id": "subs1", "type": "subscribe"}])
+        anon = self.app.test_client()
+        page = anon.get("/maker").get_data(as_text=True)
+        self.assertIn("Sign in to ask", page)
+        self.assertNotIn('action="/s/ask/maker"', page)
+        with anon.session_transaction() as s:
+            anon.csrf = s["csrf"]
+        for url in ("/s/ask/maker", "/s/react/maker/fire", "/s/vote/maker/poll1", "/s/subscribe/maker/subs1",
+                    "/report/message/maker", "/report/maker", "/s/follow/maker", "/s/sign/maker"):
+            r = self.post(anon, url, {"body": "x", "choice": "0", "consent": "on"},
+                          headers={"Referer": "http://localhost/maker"})
+            self.assertEqual((r.status_code, r.location), (302, "/login?next=/maker"), url)
+        for table in ("questions", "messages", "reactions", "votes", "subscribers", "reports", "follows"):
+            self.assertEqual(self.con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0, table)
+        for target, expected in (("/maker", "/maker"), ("//evil.com", "/dashboard"), ("https://evil.com", "/dashboard"),
+                                 ("/\\evil.com", "/dashboard")):
+            c = self.app.test_client()
+            c.get("/login", query_string={"next": target})
+            with c.session_transaction() as s:
+                s["oauth_state"] = "st"
+            with mock.patch.object(auth, "fetch_identity", return_value=("id-n", "n@x.com", "N")):
+                self.assertEqual(c.get("/auth/google/callback?state=st&code=x").location, expected, target)
+
+    def test_replies_alerts_and_blocking(self):
+        owner = self.login("a@x.com")
+        self.save(owner, handle="maker", blocks=[{"id": "ask01", "type": "ask"}, {"id": "cont1", "type": "contact"}])
+        fan = self.login("f@x.com", ip="5.5.5.5")
+        self.post(fan, "/report/message/maker", {"body": "Hello there"})
+        self.post(fan, "/s/ask/maker", {"body": "Why?"})
+        inbox = self.get_page("/inbox", owner)
+        self.assertNotIn("f@x.com", inbox)
+        self.assertNotIn("f@x.com", self.get_page("/questions", owner))
+        self.assertIn("new question", self.get_page("/alerts", owner))
+        mid = self.con.execute("SELECT id FROM messages").fetchone()[0]
+        qid = self.con.execute("SELECT id FROM questions").fetchone()[0]
+        self.assertEqual(self.post(fan, "/inbox", {"id": mid, "action": "reply", "reply": "x"}).status_code, 404)
+        self.post(owner, "/inbox", {"id": mid, "action": "reply", "reply": "Thanks fan"})
+        self.post(owner, "/questions", {"id": qid, "answer": "Because"})
+        self.assertIn("answered your question", self.get_page("/alerts", fan))
+        sent = self.get_page("/sent", fan)
+        self.assertIn("Thanks fan", sent)
+        self.assertIn("Because", sent)
+        self.post(owner, "/questions", {"id": qid, "action": "block"})
+        self.post(fan, "/report/message/maker", {"body": "again"})
+        self.post(fan, "/s/ask/maker", {"body": "again"})
+        self.post(fan, "/s/follow/maker")
+        for table, n in (("messages", 1), ("questions", 1), ("follows", 0)):
+            self.assertEqual(self.con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], n, table)
+        blocked = self.get_page("/blocked", owner)
+        self.assertNotIn("Test User</td>", blocked)
+        row = self.con.execute("SELECT rowid FROM blocked").fetchone()[0]
+        self.post(owner, "/blocked", {"unblock": row})
+        self.post(fan, "/s/follow/maker")
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM follows").fetchone()[0], 1)
+
+    def test_username_lookalikes_and_verified_names(self):
+        a = self.login("a@x.com")
+        b = self.login("b@x.com", ip="2.2.2.2")
+        self.assertEqual(self.save(a, handle="arman", display_name="Arman Khan", blocks=[]).status_code, 200)
+        for name in ("arman", "ARMAN", "ar.man", "arman_", "a_r_m_a_n", "ad.min"):
+            self.assertEqual(self.save(b, handle=name, blocks=[]).status_code, 400, name)
+        self.assertFalse(b.get("/dashboard/check-name?handle=ar_man").get_json()["ok"])
+        self.assertTrue(b.get("/dashboard/check-name?handle=bilal").get_json()["ok"])
+        self.assertEqual(self.save(b, handle="bilal", display_name="Arman Khan", blocks=[]).status_code, 200)
+        self.save(b, handle="bilal", display_name="Bilal", blocks=[])
+        self.con.execute("UPDATE users SET verified=1 WHERE handle='arman'")
+        b.get("/dashboard")
+        self.assertEqual(self.save(b, handle="bilal", display_name="arman  khan", blocks=[]).status_code, 400)
+
+    def test_dashboard_counts_views_and_presses(self):
+        owner = self.login("a@x.com")
+        self.save(owner, handle="maker", blocks=[{"id": "link1", "type": "link", "title": "My shop", "url": "https://example.com"}])
+        owner.get("/maker")
+        owner.get("/go/maker/link1")
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM stats").fetchone()[0], 0)
+        visitor = self.app.test_client()
+        visitor.get("/maker")
+        for url in ("/go/maker/link1", "/go/maker/link1", "/maker/qr", "/s/card/maker"):
+            visitor.get(url)
+        with visitor.session_transaction() as s:
+            token = s["csrf"]
+        self.assertEqual(visitor.post("/s/tap/maker/share", headers={"X-CSRF": token}).status_code, 204)
+        got = dict(self.con.execute("SELECT ref,n FROM stats WHERE kind IN('click','tap')").fetchall())
+        self.assertEqual(got, {"link1": 1, "qr": 1, "contact": 1, "share": 1})
+        page = self.get_page("/dashboard", owner)
+        for expected in ("My shop", "QR code", "Save contact", "Share"):
+            self.assertIn(expected, page)
+
 
 if __name__ == "__main__":
     unittest.main()

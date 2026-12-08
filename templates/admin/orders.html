@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}{% block admin %}
+<div class="row">{% for s in ['', 'pending', 'review', 'paid', 'rejected', 'cancelled'] %}<a class="liquid-glass-chip" href="?status={{ s }}">{{ s or 'all' }}</a>{% endfor %}</div>
+<div class="card liquid-glass table"><table><tr><th>Order</th><th>User</th><th>Plan</th><th>Amount</th><th>UTR</th><th>Status</th><th>Created</th><th>Action</th></tr>
+{% for o in rows %}<tr><td>#{{ o.id }}</td><td><a href="/admin/users/{{ o.user_id }}">{{ o.email or o.user_id }}</a></td><td>{{ o.plan }}</td><td>{{ o.amount_paise|rupees }}</td><td>{{ o.utr or '' }}</td><td><span class="badge {{ o.status }}">{{ o.status }}</span><br><small>{{ o.note or '' }}</small></td><td>{{ o.created_at|when }}</td>
+<td>{% if o.status != 'paid' %}<form method="post" action="/admin/orders/{{ o.id }}" class="row"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button name="action" value="approve" data-confirm="Activate this plan? Check the money arrived first.">Approve</button><button name="action" value="reject">Reject</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
+{% endblock %}

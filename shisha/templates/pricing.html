@@ -3,8 +3,8 @@
 <h2>Plans</h2>
 <div class="grid">
 {% for key, name, price, points in [
- ('free','Free','0',['Your own profile link','6 glass themes','Up to ' ~ g.s.free_block_limit ~ ' blocks','Colours, fonts, shapes and motion',perks.free.images ~ ' image uploads','View and click stats']),
- ('pro','Premium',g.s.price_pro,['Everything in Free', perks.pro.images ~ ' image uploads, animated GIFs', perks.pro.themes ~ ' saved custom themes', 'Link preview (SEO) control', 'Featured on the home page','Up to 500 blocks','5 Pro themes','Scheduled links and sparkle cursor','Background image upload','Custom CSS','Remove site badge']),
+ ('free','Free','0',['Your own profile link','6 glass themes','Up to ' ~ g.s.free_block_limit ~ ' blocks','Colours, fonts, shapes and motion',perks.free.images ~ ' image uploads','View and click stats','Ask-me-anything and guestbook', perks.free.links ~ ' short links','Status line']),
+ ('pro','Premium',g.s.price_pro,['Everything in Free', perks.pro.images ~ ' image uploads, animated GIFs', perks.pro.themes ~ ' saved custom themes', 'Link preview (SEO) control', 'Featured on the home page','Up to 500 blocks','5 Pro themes','Scheduled links and sparkle cursor', perks.pro.links ~ ' direct short links with custom names', 'Best-time-to-post analytics','Background image upload','Custom CSS','Remove site badge']),
  ('partner','Partner',g.s.price_partner,['Everything in Premium', perks.partner.images ~ ' image uploads', perks.partner.themes ~ ' saved custom themes','Your unique referral code','4 partner-only themes','Holographic cards','Level bonus up to +15%','Custom partner badge and invite page', g.s.commission_pct ~ '% commission on referrals','UPI payouts'])] %}
 <div class="card plan liquid-glass" data-glass>
   <h3>{{ name }} {% if g.user and g.plan == key %}<span class="badge">your plan</span>{% endif %}</h3>
@@ -20,6 +20,8 @@
 {% for name, a, b, c in [('Blocks', g.s.free_block_limit, perks.pro.blocks, perks.partner.blocks), ('Image uploads', perks.free.images, perks.pro.images, perks.partner.images),
  ('Saved custom themes', perks.free.themes, perks.pro.themes, perks.partner.themes), ('Theme presets', 6, 11, 15), ('Background image', '—', '✔', '✔'), ('Animated GIF', '—', '✔', '✔'),
  ('Custom CSS', '—', '✔', '✔'), ('Scheduled links', '—', '✔', '✔'), ('Link preview (SEO)', '—', '✔', '✔'), ('Remove site badge', '—', '✔', '✔'),
- ('Holographic cards', '—', '—', '✔'), ('Referral income', '—', '—', '✔')] %}<tr><td class="ui">{{ name }}</td><td>{{ a }}</td><td>{{ b }}</td><td>{{ c }}</td></tr>{% endfor %}</table></div>
+ ('Holographic cards', '—', '—', '✔'), ('Referral income', '—', '—', '✔'), ('Analytics history (days)', perks.free.history, perks.pro.history, perks.partner.history),
+ ('Follow, reactions, polls, achievements', '✔', '✔', '✔'), ('UPI tip button', '—', '✔', '✔'), ('Email subscriber list', '—', '✔', '✔'), ('Password-locked links', '—', '✔', '✔'),
+ ('Confetti and bio animation', '—', '✔', '✔'), ('Promo kit and funnel stats', '—', '—', '✔'), ('Home page partner spotlight', '—', '—', '✔'), ('Ask-me-anything, guestbook, status', '✔', '✔', '✔'), ('Short links', perks.free.links, perks.pro.links, perks.partner.links), ('Custom and direct short links', '—', '✔', '✔'), ('Best time to post', '—', '✔', '✔'), ('Blue tick', 'Invite', 'Invite', 'Invite')] %}<tr><td class="ui">{{ name }}</td><td>{{ a }}</td><td>{{ b }}</td><td>{{ c }}</td></tr>{% endfor %}</table></div>
 <p class="muted">No auto-debit: each payment adds 30 days. Invited users get {{ g.s.referral_discount_pct }}% off their first payment.</p>
 {% endblock %}

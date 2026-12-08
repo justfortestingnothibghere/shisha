@@ -59,6 +59,27 @@ CREATE TABLE IF NOT EXISTS replies(
 CREATE TABLE IF NOT EXISTS coupons(
   code TEXT PRIMARY KEY, percent INTEGER, max_uses INTEGER, expires_at INTEGER,
   active INTEGER NOT NULL DEFAULT 1, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS follows(
+  follower_id INTEGER, user_id INTEGER, created_at INTEGER, PRIMARY KEY(follower_id, user_id));
+CREATE TABLE IF NOT EXISTS reactions(
+  user_id INTEGER, kind TEXT, voter TEXT, day TEXT, PRIMARY KEY(user_id, kind, voter, day));
+CREATE TABLE IF NOT EXISTS votes(
+  user_id INTEGER, block_id TEXT, voter TEXT, choice INTEGER, PRIMARY KEY(user_id, block_id, voter));
+CREATE TABLE IF NOT EXISTS subscribers(
+  id INTEGER PRIMARY KEY, user_id INTEGER, email TEXT, created_at INTEGER, UNIQUE(user_id, email));
+CREATE TABLE IF NOT EXISTS questions(
+  id INTEGER PRIMARY KEY, user_id INTEGER, body TEXT, answer TEXT, spam INTEGER NOT NULL DEFAULT 0,
+  ip TEXT, created_at INTEGER, answered_at INTEGER);
+CREATE TABLE IF NOT EXISTS guestbook(
+  id INTEGER PRIMARY KEY, user_id INTEGER, author_id INTEGER, body TEXT, spam INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER);
+CREATE TABLE IF NOT EXISTS links(
+  code TEXT PRIMARY KEY, user_id INTEGER, url TEXT, title TEXT, clicks INTEGER NOT NULL DEFAULT 0,
+  disabled INTEGER NOT NULL DEFAULT 0, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS notices(
+  id INTEGER PRIMARY KEY, user_id INTEGER, text TEXT, url TEXT, seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS blocked(
+  user_id INTEGER, blocked_id INTEGER, label TEXT, created_at INTEGER, PRIMARY KEY(user_id, blocked_id));
 CREATE TABLE IF NOT EXISTS media(
   id INTEGER PRIMARY KEY, user_id INTEGER, name TEXT UNIQUE, size INTEGER, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS themes(
@@ -90,6 +111,8 @@ DEFAULTS = {
     "ui_font": "holy-winter",
     "headline_font": "urban-jungle",
     "small_caps": "1",
+    "type_background": "1",
+    "bg_words": "Create,Share,Glow,Connect,Shine,Shisha",
     "auto_backup": "1",
     "backup_hours": "24",
     "backup_keep": "7",
@@ -116,7 +139,10 @@ def init(path):
     con.executescript(SCHEMA)
     # columns added after the first release
     for table, column, kind in (("orders", "coupon", "TEXT"), ("users", "last_seen", "INTEGER"),
-                                ("users", "news_seen", "INTEGER NOT NULL DEFAULT 0")):
+                                ("users", "news_seen", "INTEGER NOT NULL DEFAULT 0"),
+                                ("users", "verify_invite", "INTEGER NOT NULL DEFAULT 0"),
+                                ("users", "status", "TEXT"), ("messages", "sender_id", "INTEGER"),
+                                ("messages", "reply", "TEXT"), ("questions", "asker_id", "INTEGER"), ("users", "status_until", "INTEGER NOT NULL DEFAULT 0")):
         if column not in [r[1] for r in con.execute(f"PRAGMA table_info({table})")]:
             con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
     for k, v in DEFAULTS.items():

@@ -28,3 +28,5 @@ SOFTWARE.
 - Holy Winter, (c) Pekotype: listed as free for PERSONAL use only. A commercial licence is needed for a paid website.
 - Urban Jungle DEMO, (c) Kevin Christopher: PERSONAL use only (kcfonts@gmail.com for commercial use).
 Both are served unmodified. Switch to Inter in Admin -> Settings until licences are bought.
+
+Inter: small-caps OpenType features (smcp, c2sc) removed from the bundled WOFF files, because they covered only some letters.

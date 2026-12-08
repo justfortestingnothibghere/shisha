@@ -1,5 +1,6 @@
 """Google and GitHub sign-in (OAuth 2.0 authorization code flow)."""
 import os
+import re
 import secrets
 from urllib.parse import urlencode
 
@@ -8,6 +9,12 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 
 from . import billing, client_ip, limited
 from . import db as store
+from .profile import no_ticks
+
+
+def local_path(value):
+    """Only paths on this site, so sign-in cannot be used to send people elsewhere."""
+    return value if value and re.fullmatch(r"/[A-Za-z0-9_.\-/]{0,100}", value) and "//" not in value else ""
 
 bp = Blueprint("auth", __name__)
 
@@ -33,8 +40,11 @@ def redirect_uri(provider):
 
 @bp.get("/login")
 def login():
+    after = local_path(request.args.get("next", ""))
     if g.user:
-        return redirect(url_for("site.dashboard"))
+        return redirect(after or url_for("site.dashboard"))
+    if after:
+        session["next"] = after
     return render_template("login.html", ready={p: all(credentials(p)) for p in PROVIDERS})
 
 
@@ -94,18 +104,19 @@ def sign_in(provider, pid, email, name):
         uid = con.execute(
             f"INSERT INTO users(email,name,display_name,{column},referred_by,signup_ip,last_ip,created_at,last_login) "
             "VALUES(?,?,?,?,?,?,?,?,?)",
-            (email, name[:80], name[:60], pid, partner["id"] if partner else None, ip, ip,
+            (email, name[:80], no_ticks(name)[:60], pid, partner["id"] if partner else None, ip, ip,
              store.now(), store.now())).lastrowid
         same = con.execute("SELECT COUNT(*) FROM users WHERE signup_ip=? AND created_at>?",
                            (ip, store.now() - 86400)).fetchone()[0]
         if same >= 4:
             store.flag(con, "multi_account", "medium", uid, f"{same} sign-ups from {ip} in 24 hours")
     store.log(con, uid, "login", provider, ip, request.headers.get("User-Agent", ""))
+    after = local_path(session.get("next", ""))
     session.clear()
     session["uid"] = uid
     session["epoch"] = g.s.get("epoch", "")
     session.permanent = True
-    return redirect(url_for("site.dashboard"))
+    return redirect(after or url_for("site.dashboard"))
 
 
 @bp.get("/auth/<provider>/callback")

@@ -8,11 +8,34 @@
   <span class="badge">{{ g.plan|plan_name }}</span>{% if g.plan != 'free' %}<span class="muted">until {{ g.user.plan_expires|day }}</span>{% endif %}
   <a href="/pricing">{{ 'Renew' if g.plan != 'free' else 'Upgrade' }}</a>
 </div>
-<div class="card liquid-glass">
-  <h3>Last 14 days</h3>
-  <p class="muted"><span style="color:#8b6cff">■</span> {{ series.view|sum }} views &nbsp; <span style="color:#2ec4b6">■</span> {{ series.click|sum }} clicks</p>
-  <div class="bars">{% for d in days %}<div title="{{ d }}: {{ series.view[loop.index0] }} views, {{ series.click[loop.index0] }} clicks"><i style="height:{{ series.view[loop.index0] * 100 // peak }}%"></i><i class="alt" style="height:{{ series.click[loop.index0] * 100 // peak }}%"></i></div>{% endfor %}</div>
+{% from "_badge.html" import tick %}
+{% if g.user.verify_invite %}<form class="card liquid-glass invite" method="post" action="/verification"><h3>{{ tick() }} You are invited to get the blue tick</h3><p>After you accept, your username is locked.</p><input type="hidden" name="csrf" value="{{ csrf_token() }}"><div class="row"><button class="primary" name="answer" value="accept">Accept</button><button name="answer" value="decline">No thanks</button></div></form>{% endif %}
+<form class="card liquid-glass row" method="post" action="/status" style="margin-top:1rem"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input class="raw" name="status" value="{{ status or '' }}" maxlength="60" placeholder="🎬 Status, e.g. New video tonight" aria-label="Status" style="max-width:22rem">
+  <select name="days" aria-label="Show for" style="max-width:9rem"><option value="1">for 1 day</option><option value="7">for 7 days</option><option value="30">for 30 days</option></select>
+  <button>Set status</button></form>
+<div class="row"><a class="liquid-glass-chip" href="/questions">Questions{% if waiting %} <span class="badge high">{{ waiting }}</span>{% endif %}</a><a class="liquid-glass-chip" href="/links">Short links</a><a class="liquid-glass-chip" href="/top">Top creators</a></div>
+<div class="grid" style="margin-top:1rem">
+  <div class="card stat liquid-glass liquid-glass--hover"><b data-count="{{ total_views }}">{{ total_views }}</b>total views</div>
+  <a class="card stat liquid-glass liquid-glass--hover" href="/following" style="text-decoration:none"><b data-count="{{ followers }}">{{ followers }}</b>followers</a>
+  <div class="card liquid-glass"><h3>Profile strength {{ (strength|selectattr(1)|list|length) * 100 // strength|length }}%</h3><div class="meter"><i style="width:{{ (strength|selectattr(1)|list|length) * 100 // strength|length }}%"></i></div>{% for name, done in strength if not done %}<div class="muted">○ {{ name }}</div>{% endfor %}</div>
 </div>
+<div class="card liquid-glass"><h3>Achievements</h3><div class="row">{% for name, how, done in badges %}<span class="achieve {{ 'on' if done }}" title="{{ how }}">{{ '🏆' if done else '🔒' }} {{ name }}</span>{% endfor %}</div></div>
+<div class="card liquid-glass table"><h3>Page views and button presses</h3>
+<table><tr><th></th>{% for label in totals %}<th>{{ label }}</th>{% endfor %}</tr>
+<tr><td class="ui">Page views</td>{% for v in totals.values() %}<td>{{ v[0] }}</td>{% endfor %}</tr>
+<tr><td class="ui">Button presses</td>{% for v in totals.values() %}<td>{{ v[1] }}</td>{% endfor %}</tr></table>
+<h3>Each button</h3><table><tr><th>Button</th><th>Today</th><th>7 days</th><th>All time</th></tr>
+{% for name, d, w, a in presses %}<tr><td style="overflow-wrap:anywhere">{{ name }}</td><td>{{ d }}</td><td>{{ w }}</td><td>{{ a }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No button presses yet.</td></tr>{% endfor %}</table>
+<p class="muted">Your own visits and presses are not counted. A repeat from the same visitor counts again after a minute (page views after 10 minutes).</p></div>
+<div class="row">{% for d in [14, 30, 90, 365] if d <= longest %}<a class="liquid-glass-chip" href="?days={{ d }}">{{ d }} days</a>{% endfor %}<a class="liquid-glass-chip" href="/dashboard/analytics.csv">Export CSV</a>{% if g.plan != 'free' %}<a class="liquid-glass-chip" href="/subscribers">Email subscribers</a>{% endif %}</div>
+<div class="card liquid-glass">
+  <h3>Last {{ span }} days</h3>
+  <p class="muted"><span style="color:#8b6cff">■</span> {{ series.view|sum }} views &nbsp; <span style="color:#2ec4b6">■</span> {{ series.click|sum }} clicks</p>
+  <div class="bars {{ 'dense' if span > 40 }}">{% for d in days %}<div title="{{ d }}: {{ series.view[loop.index0] }} views, {{ series.click[loop.index0] }} clicks"><i style="height:{{ series.view[loop.index0] * 100 // peak }}%"></i><i class="alt" style="height:{{ series.click[loop.index0] * 100 // peak }}%"></i></div>{% endfor %}</div>
+</div>
+{% if hours %}{% set high = hours|max %}<div class="card liquid-glass"><h3>Best time to post (IST)</h3><p class="muted">{% if high %}Most visits arrive around {{ '%02d' % hours.index(high) }}:00.{% else %}Visit times will appear here.{% endif %}</p>
+<div class="bars">{% for n in hours %}<div title="{{ '%02d' % loop.index0 }}:00 — {{ n }} views"><i style="height:{{ n * 100 // (high or 1) }}%"></i></div>{% endfor %}</div></div>{% endif %}
 <div class="grid">
   <div class="card liquid-glass"><h3>Top links</h3><table>{% for name, n in top %}<tr><td>{{ name }}</td><td>{{ n }}</td></tr>{% else %}<tr><td class="muted">Add links to see clicks.</td></tr>{% endfor %}</table></div>
   <div class="card liquid-glass table"><h3>Payments</h3><table>{% for o in orders %}<tr><td><a href="/pay/order/{{ o.id }}">#{{ o.id }}</a></td><td class="ui">{{ o.plan|plan_name }}</td><td>{{ o.amount_paise|rupees }}</td><td><span class="badge {{ o.status }}">{{ o.status }}</span></td></tr>{% else %}<tr><td class="muted">No payments yet.</td></tr>{% endfor %}</table></div>

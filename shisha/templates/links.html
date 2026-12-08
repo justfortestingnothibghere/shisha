@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Short links{% endblock %}
+{% block body %}
+<h2>Short links</h2>
+<p class="muted">{{ rows|length }} of {{ limit }} used. {% if g.plan == 'free' %}Visitors see the destination before leaving. Premium links open directly and can have custom names.{% endif %}</p>
+<form method="post" class="card liquid-glass"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label class="field"><span>Long address</span><input class="raw" name="url" required maxlength="500" placeholder="https://"></label>
+  <label class="field"><span>Label (only you see it)</span><input name="title" maxlength="60"></label>
+  {% if g.plan != 'free' %}<label class="field"><span>Custom name (optional)</span><input class="raw" name="code" maxlength="30" placeholder="my-video"></label>{% endif %}
+  <button class="primary">Create link</button></form>
+<form method="post" class="card liquid-glass table"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><table>
+{% for l in rows %}<tr><td><span class="raw">{{ base }}/l/{{ l.code }}</span><br><span class="muted raw">{{ l.title or l.url }}</span>{% if l.disabled %} <span class="badge high">disabled by admin</span>{% endif %}</td><td>{{ l.clicks }} clicks</td>
+<td><button type="button" data-copy="{{ base }}/l/{{ l.code }}">Copy</button> <button name="delete" value="{{ l.code }}" data-confirm="Delete this link?">Delete</button></td></tr>
+{% else %}<tr><td class="muted">No short links yet.</td></tr>{% endfor %}</table></form>
+{% endblock %}

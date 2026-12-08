@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Top creators{% endblock %}
+{% from "_badge.html" import tick %}{% block body %}
+<h2>Top creators</h2>
+<div class="grid">{% for title, unit, rows in boards %}<div class="card liquid-glass table"><h3>{{ title }}</h3><table>
+{% for p in rows %}<tr><td>{{ ['🥇','🥈','🥉'][loop.index0] if loop.index <= 3 else loop.index }}</td><td><a class="raw" href="/{{ p.handle }}">{{ p.display_name or p.handle }}</a> {% if p.verified %}{{ tick() }}{% endif %}</td><td>{{ p.n }} {{ unit }}</td></tr>
+{% else %}<tr><td class="muted">Nobody on the board yet.</td></tr>{% endfor %}</table></div>{% endfor %}</div>
+{% endblock %}

@@ -1,10 +1,12 @@
 import os
+import re
 import secrets
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 from flask import Flask, abort, g, render_template, request, session
+from markupsafe import Markup, escape
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import billing
@@ -51,6 +53,16 @@ def secret_key(data_dir):
         return fh.read().strip()
 
 
+TECHNICAL = re.compile(r"(\S*(?:@|://|\.zip|/)\S*?)(?=[.,]?(?:\s|$))")
+
+
+def keep_raw(message):
+    """Marks emails, links and file names inside a notification so small caps leaves them alone."""
+    parts = TECHNICAL.split(str(message))
+    return Markup("").join(Markup('<span class="raw">%s</span>') % p if i % 2 else escape(p)
+                           for i, p in enumerate(parts))
+
+
 def create_app(data_dir=None):
     data_dir = os.path.abspath(
         data_dir or os.environ.get("DATA_DIR") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH") or "data")
@@ -93,6 +105,8 @@ def create_app(data_dir=None):
             if (g.user["last_seen"] or 0) < t - 60:
                 con.execute("UPDATE users SET last_seen=? WHERE id=?", (t, g.user["id"]))
             g.unread = {
+                "alerts": con.execute("SELECT COUNT(*) FROM notices WHERE user_id=? AND seen=0",
+                                      (g.user["id"],)).fetchone()[0],
                 "inbox": con.execute("SELECT COUNT(*) FROM messages WHERE user_id=? AND seen=0 AND spam=0",
                                      (g.user["id"],)).fetchone()[0],
                 "news": con.execute("SELECT COUNT(*) FROM news WHERE id>? AND audience IN('all',?)",
@@ -116,6 +130,7 @@ def create_app(data_dir=None):
         return session["csrf"]
 
     app.jinja_env.globals["csrf_token"] = csrf_token
+    app.jinja_env.filters["keep_raw"] = keep_raw
     app.jinja_env.globals["perks"] = billing.PERKS
     app.jinja_env.filters["plan_name"] = lambda p: billing.PLAN_NAMES.get(p, p)
     app.jinja_env.filters["rupees"] = lambda p: f"₹{(p or 0) / 100:,.2f}"
@@ -145,8 +160,11 @@ def create_app(data_dir=None):
         app.register_error_handler(code, lambda e, c=code, t=text: (
             render_template("message.html", title=str(c), text=getattr(e, "description", t) if c == 400 else t), c))
 
-    from . import admin, admin_tools, auth, community, site  # admin_tools adds routes to admin.bp
+    from . import admin, admin_tools, auth, community, extras, site, social  # admin_tools adds routes to admin.bp
+    app.register_blueprint(social.bp)
+    app.jinja_env.globals["REACTIONS"] = social.REACTIONS
     app.register_blueprint(community.bp)
+    app.register_blueprint(extras.bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(site.bp)
